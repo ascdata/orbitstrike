@@ -31,6 +31,8 @@ class World:
         self.combo_timer = 0
         self.max_combo = 0
         self.shake = 0
+        self.screenshake = True    # Einstellung: Wackeln beim Zeichnen anwenden
+        self.difficulty = 1.0      # Einstellung: Schwierigkeitsfaktor (Easy < 1 < Hard)
         self.events: list[tuple[str, dict]] = []
         self.director = director or Director()
         self.starfield = Starfield(self.rng)
@@ -236,8 +238,9 @@ class World:
     # ------------------------------------------------------------------ Zeichnen
 
     def draw(self) -> None:  # pragma: no cover
-        ox = self.rng.uniform(-1, 1) * min(self.shake, 6) if self.shake else 0
-        oy = self.rng.uniform(-1, 1) * min(self.shake, 6) if self.shake else 0
+        shaking = self.shake and self.screenshake
+        ox = self.rng.uniform(-1, 1) * min(self.shake, 6) if shaking else 0
+        oy = self.rng.uniform(-1, 1) * min(self.shake, 6) if shaking else 0
         pyxel.camera(ox, oy)
         self.starfield.draw()
         for group in (self.pickups, self.enemies, self.player_bullets, self.enemy_bullets):

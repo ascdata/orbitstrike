@@ -1,0 +1,51 @@
+name: Web build
+
+# Baut mit pyxel package und pyxel app2html eine Browser-Version und veröffentlicht sie auf GitHub Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "pyxel>=2.0"
+      - name: Package
+        run: |
+          mkdir -p build/orbitstrike
+          cp main.py build/orbitstrike/
+          cp -r orbitstrike build/orbitstrike/orbitstrike
+          find build -name "__pycache__" -prune -exec rm -rf {} +
+          cd build
+          pyxel package orbitstrike orbitstrike/main.py
+          pyxel app2html orbitstrike.pyxapp
+          mkdir -p ../site
+          cp orbitstrike.html ../site/index.html
+          cp orbitstrike.pyxapp ../site/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -22,6 +22,8 @@ class InputState:
     down: bool = False        # gedrückt (Flanke), Menüs
     left: bool = False        # gedrückt (Flanke), Menüs
     right: bool = False       # gedrückt (Flanke), Menüs
+    click: bool = False       # linke Maustaste gedrückt (Flanke), für Menüs mit Hover
+    text: str = ""            # in diesem Frame getippte Buchstaben und Ziffern (Namenseingabe)
 
 
 class PyxelInput:
@@ -30,6 +32,7 @@ class PyxelInput:
     def __init__(self) -> None:
         self.use_mouse = True
         self._last_mouse = (None, None)
+        self._text_keys: list = []
 
     def read(self) -> InputState:
         import pyxel
@@ -55,6 +58,11 @@ class PyxelInput:
         def menu_edge(*keys: int) -> bool:
             return any(btnp(k, 12, 4) for k in keys)
 
+        if not self._text_keys:
+            chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+            self._text_keys = [(ch, getattr(pyxel, "KEY_" + ch)) for ch in chars if hasattr(pyxel, "KEY_" + ch)]
+        text = "".join(ch for ch, key in self._text_keys if btnp(key))
+
         return InputState(
             mouse_x=mx if self.use_mouse else None,
             mouse_y=my if self.use_mouse else None,
@@ -70,4 +78,6 @@ class PyxelInput:
             down=menu_edge(pyxel.KEY_DOWN, pyxel.KEY_S, pyxel.GAMEPAD1_BUTTON_DPAD_DOWN),
             left=menu_edge(pyxel.KEY_LEFT, pyxel.KEY_A, pyxel.GAMEPAD1_BUTTON_DPAD_LEFT),
             right=menu_edge(pyxel.KEY_RIGHT, pyxel.KEY_D, pyxel.GAMEPAD1_BUTTON_DPAD_RIGHT),
+            click=edge(pyxel.MOUSE_BUTTON_LEFT),
+            text=text,
         )
