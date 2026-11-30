@@ -15,6 +15,8 @@ handle_events() weiterschaltet (ein Aufruf entspricht einem Frame).
 """
 from __future__ import annotations
 
+import os
+
 from typing import Dict, List, Optional, Tuple
 
 # ---------------------------------------------------------------- Konstanten
@@ -332,8 +334,12 @@ def setup() -> None:
         _base_gain = pyxel.channels[0].gain
     except Exception:  # pragma: no cover
         _base_gain = 0.125
-    _backend = _PyxelBackend()
     _ready = True
+    if os.environ.get("ORBITSTRIKE_MUTE"):
+        # Stumm für Rauchtests und Skripte: Zustände weiterführen, aber nichts abspielen
+        _backend = None
+        return
+    _backend = _PyxelBackend()
     _apply_volume()
 
 

@@ -14,6 +14,9 @@ from pathlib import Path
 # Nie echte Highscores oder Einstellungen schreiben
 os.environ.setdefault("ORBITSTRIKE_HOME", tempfile.mkdtemp(prefix="orbitstrike-smoke-"))
 
+# Rauchtest immer ohne Ton
+os.environ.setdefault("ORBITSTRIKE_MUTE", "1")
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pyxel  # noqa: E402
