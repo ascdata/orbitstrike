@@ -72,7 +72,8 @@ class HudState:
             elif name == "boss_warning":
                 self.push(Banner("warning", "WARNING", str(data.get("name", "")).upper(), 100))
             elif name == "stage_clear":
-                self.push(Banner("clear", "STAGE CLEAR", "", 75))
+                stage = data.get("stage")
+                self.push(Banner("clear", "STAGE CLEAR", f"STAGE {stage} COMPLETE" if stage else "", 75))
             elif name == "boss_phase":
                 self.boss_phase = int(data.get("phase", self.boss_phase + 1))
                 self.push(Banner("phase", f"PHASE {self.boss_phase}", "", 40))
@@ -205,16 +206,20 @@ def draw_hud(world, state: Optional[HudState] = None, best: int = 0) -> None:  #
         pyxel.rect(8, 36, 60, 2, C.NAVY)
         pyxel.rect(8, 36, max(1, int(60 * ratio)), 2, C.RED if ratio < 0.3 else col)
 
-    # Oben rechts: Stage
+    # Oben rechts: Stage und Welle
+    boss = world.boss
     d = world.director
     stage_name = getattr(d, "stage_name", "")
     stage_title = str(getattr(d, "stage_title", "") or "").upper()
     gfx.text_shadow(C.WIDTH - 8 - len(stage_name) * 4, 6, stage_name, C.LIGHT_BLUE)
     if stage_title:
         gfx.text_shadow(C.WIDTH - 8 - len(stage_title) * 4, 14, stage_title, C.GRAY)
+    wave, waves = getattr(d, "wave", 0), getattr(d, "wave_count", 0)
+    if wave and waves and boss is None:
+        text = f"WAVE {wave}/{waves}"
+        gfx.text_shadow(C.WIDTH - 8 - len(text) * 4, 22, text, C.WHITE)
 
     # Boss-Leiste
-    boss = world.boss
     if boss is not None:
         bw, bx, by = 200, C.WIDTH / 2 - 100, 24
         gfx.text_center(by - 10, str(boss.title).upper(), C.RED)
@@ -302,6 +307,8 @@ def draw_banner(b: Optional[Banner], frame: int) -> None:  # pragma: no cover (G
         rise = b.slide(12) * 60
         col = (C.YELLOW, C.ORANGE, C.WHITE, C.LIME)[(b.t // 3) % 4]
         big_text_center(140 + rise, b.title, col, 4)
+        if b.sub:
+            gfx.text_center(174 + rise, b.sub, C.WHITE)
     elif b.kind == "phase":
         if (b.t // 4) % 2 == 0:
             big_text_center(40, b.title, C.ORANGE, 2)

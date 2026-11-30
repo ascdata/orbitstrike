@@ -39,6 +39,7 @@ class Bot:
             return InputState(confirm=self.n % 20 == 0)
         world = scene.world
         if self.n == 300:
+            world.director.rush = True
             world.score += 200  # Boss erzwingen
         if self.n == 1000 and not world.game_over:
             # Game Over erzwingen, damit Namenseingabe und Highscore-Liste mitlaufen
