@@ -13,6 +13,7 @@ from .background import Starfield
 from .director import Director
 from .entities import Boss, Bullet, Enemy, Entity, Explosion, FloatingText, Particle, Player, Rocket
 from .input import InputState
+from .run.stats import StatBlock
 
 
 class World:
@@ -37,6 +38,9 @@ class World:
         self.director = director or Director()
         self.starfield = Starfield(self.rng)
         self.game_over = False
+        # Roguelike-Einhängepunkte, Standardwerte neutral (Arcade unverändert)
+        self.stats = StatBlock()
+        self.volley: list[Entity] = []          # in diesem Frame abgefeuerte Spielerprojektile
 
     # ------------------------------------------------------------------ Hilfen
 
@@ -44,8 +48,29 @@ class World:
         """Ereignis für Audio, HUD, Statistik. Wird jeden Frame geleert."""
         self.events.append((event, data))
 
-    def add_player_bullet(self, b: Entity) -> None:
+    def add_player_bullet(self, b: Entity, scale: bool = True) -> None:
+        """Spielerprojektil hinzufügen. scale=True wendet die Werte aus stats an.
+
+        Kugeln: Schaden x damage, Durchschlag + pierce, Tempo x projectile_speed.
+        Raketen: Schaden x rocket_damage, Explosionsradius x rocket_radius.
+        Abgeleitete Projektile (Splitter, Kopien) mit bereits fertigen Werten nutzen scale=False.
+        """
+        if scale:
+            s = self.stats
+            if isinstance(b, Rocket):
+                b.damage *= s.get("rocket_damage")
+                b.splash *= s.get("rocket_radius")
+            elif isinstance(b, Bullet):
+                b.damage *= s.get("damage")
+                b.pierce += int(s.get("pierce"))
+                speed = s.get("projectile_speed")
+                if speed != 1.0:
+                    b.vx *= speed
+                    b.vy *= speed
+                    if hasattr(b, "speed"):
+                        b.speed *= speed  # type: ignore[attr-defined]
         self.player_bullets.append(b)
+        self.volley.append(b)
 
     def add_enemy_bullet(self, b: Bullet) -> None:
         self.enemy_bullets.append(b)
@@ -111,10 +136,13 @@ class World:
             powerups.maybe_drop(self, enemy)
             self.emit("boss_defeated" if enemy.is_boss else "enemy_killed", name=enemy.name, score=gained)
 
-    def damage_player(self, damage: float) -> None:
+    def damage_player(self, damage: float, contact: bool = False) -> None:
         p = self.player
         if p.invuln or self.game_over:
             return
+        damage *= self.stats.get("damage_taken")
+        if contact:
+            damage *= self.stats.get("contact_damage_taken")
         if p.shield > 0:
             p.shield -= 1
             p.invuln = C.PLAYER_INVULN_FRAMES // 2
@@ -154,11 +182,12 @@ class World:
 
     def update(self, inp: InputState) -> None:
         self.events = []
+        self.volley = []
         self.frame += 1
         p = self.player
 
         if not self.game_over:
-            p.move(inp)
+            p.move(inp, self.stats.get("move_speed"))
             p.update(self)
             p.weapon.update(self, p, inp.fire)
             if inp.rocket and p.rockets > 0:
@@ -222,7 +251,7 @@ class World:
         # Gegner und Gegnerprojektile gegen Spieler
         for e in self.enemies:
             if e.alive and e.collides(p):
-                self.damage_player(e.contact_damage)
+                self.damage_player(e.contact_damage, contact=True)
                 if not e.is_boss:
                     self.damage_enemy(e, 999)
         for b in self.enemy_bullets:

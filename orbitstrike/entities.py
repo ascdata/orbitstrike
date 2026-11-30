@@ -313,14 +313,16 @@ class Player(Entity):
         self.weapon = Blaster()
         self.tilt = 0.0
 
-    def move(self, inp) -> None:
+    def move(self, inp, speed: float = 1.0) -> None:
+        """Bewegung; speed ist der Wert move_speed (Tastentempo und Maus-Folgefaktor, dieser max 0.35)."""
         old_x = self.x
         if inp.mouse_x is not None and inp.mouse_y is not None:
-            self.x += (inp.mouse_x - self.x) * C.PLAYER_FOLLOW
-            self.y += (inp.mouse_y - self.y) * C.PLAYER_FOLLOW
+            follow = min(0.35, C.PLAYER_FOLLOW * speed)
+            self.x += (inp.mouse_x - self.x) * follow
+            self.y += (inp.mouse_y - self.y) * follow
         else:
-            self.x += inp.move_x * C.PLAYER_KEY_SPEED
-            self.y += inp.move_y * C.PLAYER_KEY_SPEED
+            self.x += inp.move_x * C.PLAYER_KEY_SPEED * speed
+            self.y += inp.move_y * C.PLAYER_KEY_SPEED * speed
         half = C.PLAYER_SIZE / 2
         self.x = max(half, min(C.WIDTH - half, self.x))
         self.y = max(half, min(C.HEIGHT - half, self.y))

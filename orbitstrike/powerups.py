@@ -32,6 +32,11 @@ MAX_SHIELD = 3
 OVERDRIVE_FRAMES = 300  # 10 s ohne Hitzeaufbau
 
 
+def shield_cap(world: "World") -> int:
+    """Schild-Obergrenze, im Run über den Wert shield_max veränderbar (Standard MAX_SHIELD)."""
+    return int(world.stats.get("shield_max"))
+
+
 class PowerUp(Entity):
     radius = 7.0
     kind = "powerup"
@@ -55,10 +60,11 @@ class PowerUp(Entity):
         p = world.player
         dx, dy = p.x - self.x, p.y - self.y
         dist = math.hypot(dx, dy)
-        if p.alive and not world.game_over and dist < MAGNET_RADIUS:
+        radius = MAGNET_RADIUS * world.stats.get("pickup_radius")
+        if p.alive and not world.game_over and dist < radius:
             # Magnet: je näher, desto stärker der Zug
             self.magnet = True
-            pull = 1.5 + 3.0 * (1 - dist / MAGNET_RADIUS)
+            pull = 1.5 + 3.0 * (1 - dist / radius)
             step = min(dist, pull)
             if dist > 0:
                 self.x += dx / dist * step
@@ -208,7 +214,7 @@ class Shield(PowerUp):
     color = C.LIGHT_BLUE
 
     def apply(self, world: "World", player: "Player") -> None:
-        if player.shield >= MAX_SHIELD:
+        if player.shield >= shield_cap(world):
             world.score += 50
             self.feedback(world, "+50", C.YELLOW)
             return
@@ -292,7 +298,7 @@ def drop_weights(world: "World") -> List[Tuple[str, float]]:
     missing = 1.0 - p.hp / p.max_hp if p.max_hp else 0.0
     weights = dict(BASE_WEIGHTS)
     weights["heal"] = 0.3 + 10.0 * missing * missing + 4.0 * missing
-    if p.shield >= MAX_SHIELD:
+    if p.shield >= shield_cap(world):
         weights["shield"] = 0.2
     return list(weights.items())
 
