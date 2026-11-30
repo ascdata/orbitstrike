@@ -125,6 +125,7 @@ class Weapon:
         self.heat = 0.0
         self.max_heat = C.MAX_HEAT
         self.overheated = False
+        self.overheat_timer = 0     # Frames seit Beginn der Überhitzung
         self.cooldown = 0
 
     def upgrade(self) -> bool:
@@ -155,13 +156,18 @@ class Weapon:
             if self.heat >= self.max_heat:
                 self.heat = self.max_heat
                 self.overheated = True
+                self.overheat_timer = 0
                 world.emit("overheat")
         if self.heat > 0:
             rate = C.HEAT_COOLDOWN * (4 if overdrive else 1) * stats.get("heat_cool")
             self.heat = max(0.0, self.heat - rate)
-        if self.overheated and self.heat <= 0:
-            self.overheated = False
-            world.emit("cooled")
+        if self.overheated:
+            # Run: world.flags["overheat_lock"] begrenzt die Sperre auf so viele Frames (HEAT-Synergie)
+            self.overheat_timer += 1
+            lock = world.flags.get("overheat_lock")
+            if self.heat <= 0 or (lock and self.overheat_timer >= lock):
+                self.overheated = False
+                world.emit("cooled")
 
     def fire(self, world: "World", player: "Player") -> None:
         raise NotImplementedError

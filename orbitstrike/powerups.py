@@ -61,7 +61,16 @@ class PowerUp(Entity):
         dx, dy = p.x - self.x, p.y - self.y
         dist = math.hypot(dx, dy)
         radius = MAGNET_RADIUS * world.stats.get("pickup_radius")
-        if p.alive and not world.game_over and dist < radius:
+        if p.alive and not world.game_over and dist < radius and world.flags.get("pickup_repel"):
+            # Mutator MAGNETIC: Pickups fliehen vor dem Spieler
+            self.magnet = False
+            push = 1.5 + 1.5 * (1 - dist / radius)
+            if dist > 0:
+                self.x -= dx / dist * push
+                self.y -= dy / dist * push
+            else:
+                self.y -= push
+        elif p.alive and not world.game_over and dist < radius:
             # Magnet: je näher, desto stärker der Zug
             self.magnet = True
             pull = 1.5 + 3.0 * (1 - dist / radius)
@@ -270,6 +279,44 @@ class Crystal(PowerUp):
 
     def draw_icon(self) -> None:  # pragma: no cover
         pass
+
+
+class Scrap(PowerUp):
+    """Run-Währung. Fällt nur, wenn world.scrap_drops gesetzt ist, nie im Arcade-Modus."""
+
+    kind = "scrap"
+    color = C.GRAY
+    radius = 6.0
+
+    def __init__(self, x: float, y: float, vx: float = 0.0, value: int = 1) -> None:
+        super().__init__(x, y, vx)
+        self.value = int(value)
+
+    def apply(self, world: "World", player: "Player") -> None:
+        gained = int(round(self.value * world.stats.get("scrap_gain")))
+        world.scrap += gained
+        self.feedback(world, f"+{gained}", C.PEACH)
+
+    def draw_frame(self, r: float) -> None:  # pragma: no cover
+        # Zahnrad aus Primitiven: Kreis mit vier Zähnen, größer bei hohem Wert
+        x, y = self.x, self.y
+        s = 4 if self.value < 5 else 5
+        col = C.PEACH if self.value >= 5 else C.GRAY
+        for dx, dy in ((0, -1), (0, 1), (-1, 0), (1, 0)):
+            pyxel.rect(x + dx * s - 1, y + dy * s - 1, 3, 3, col)
+        pyxel.circ(x, y, s - 1, col)
+        pyxel.circ(x, y, 1, C.NAVY)
+
+    def draw_icon(self) -> None:  # pragma: no cover
+        pass
+
+
+def drop_scrap(world: "World", enemy: "Enemy") -> None:
+    """Schrott beim Gegnertod: Wert max(1, score_value), Elites das Fünffache. Ohne Zufall."""
+    value = max(1, int(getattr(enemy, "score_value", 1)))
+    if getattr(enemy, "elite", False):
+        value *= 5
+    world.add_pickup(Scrap(enemy.x, enemy.y, 0.0, value=value))
 
 
 POWERUP_CLASSES: Dict[str, Type[PowerUp]] = {

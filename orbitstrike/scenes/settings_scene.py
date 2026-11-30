@@ -35,9 +35,8 @@ class SettingsScene(_StarScene):
 
     @property
     def in_game(self) -> bool:
-        from .play import PlayScene
-
-        return isinstance(self.back_to, PlayScene)
+        # Jede Spielszene mit eigener World zählt, also auch eine spätere Run-Spielszene
+        return getattr(self.back_to, "world", None) is not None
 
     def _leave(self) -> None:
         from .title import TitleScene
