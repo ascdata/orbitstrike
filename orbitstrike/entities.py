@@ -60,6 +60,7 @@ class Bullet(Entity):
         color: int = C.LIME,
         pierce: int = 0,
         kind: str = "bullet",
+        source: str = "weapon",
     ) -> None:
         super().__init__(x, y)
         self.vx = vx
@@ -70,6 +71,8 @@ class Bullet(Entity):
         self.pierce = pierce  # wie viele Gegner zusätzlich durchschlagen werden
         self.kind = kind
         self.hit_ids: set[int] = set()
+        self.source = source  # Herkunft im Run, z. B. "weapon", "split", "volt", "drone"
+        self.grazed = False   # Gegnerkugel hat den Spieler schon knapp verfehlt (Graze)
 
     def update(self, world: "World") -> None:
         super().update(world)
@@ -95,8 +98,10 @@ class Rocket(Entity):
 
     radius = 3.0
 
-    def __init__(self, x: float, y: float, damage: float = 4.0, homing: float = 0.25, splash: float = 18.0) -> None:
+    def __init__(self, x: float, y: float, damage: float = 4.0, homing: float = 0.25, splash: float = 18.0,
+                 source: str = "player") -> None:
         super().__init__(x, y)
+        self.source = source  # Herkunft im Run: "player", "micro", "cluster", ...
         self.vx = 0.0
         self.vy = -3.0
         self.damage = damage
@@ -210,12 +215,21 @@ class Enemy(Entity):
     score_value = 1
     contact_damage = 2.0
     drop_chance = 0.0          # Wahrscheinlichkeit für ein Power-up beim Tod
+    # Roguelike, im Arcade-Modus immer neutral
+    elite: bool = False        # Elite-Gegner (mehr HP, Affixe, mehr Schrott)
+    affixes: tuple = ()        # Elite-Affixe, z. B. ("armored", "swift")
+    damage_mult: float = 1.0   # Faktor auf erlittenen Schaden; Werte unter 1 gelten nicht für Krits
+    ward: int = 0              # Schildladungen: jede schluckt einen Treffer komplett
+    tempo: float = 1.0         # Updates pro Frame (1.6 = 60 % schneller), Bruchteile werden angespart
 
     def __init__(self, x: float, y: float) -> None:
         super().__init__(x, y)
         self.hp = float(self.max_hp)
         self.flash = 0              # Frames weißes Aufblitzen nach Treffer
         self.id = id(self)
+        self.status: dict[str, int] = {}   # Statuseffekte: burn, slow, freeze mit Restdauer in Frames
+        self.tempo_acc = 0.0               # angesparte Bruchteile von tempo
+        self.burn_tick = 0                 # Frames unter Brand, alle 30 ein Schadenspunkt
 
     def hit(self, world: "World", damage: float) -> None:
         """Schaden nehmen. Tod wird von World.damage_enemy behandelt."""
@@ -313,14 +327,16 @@ class Player(Entity):
         self.weapon = Blaster()
         self.tilt = 0.0
 
-    def move(self, inp) -> None:
+    def move(self, inp, speed: float = 1.0) -> None:
+        """Bewegung; speed ist der Wert move_speed (Tastentempo und Maus-Folgefaktor, dieser max 0.35)."""
         old_x = self.x
         if inp.mouse_x is not None and inp.mouse_y is not None:
-            self.x += (inp.mouse_x - self.x) * C.PLAYER_FOLLOW
-            self.y += (inp.mouse_y - self.y) * C.PLAYER_FOLLOW
+            follow = min(0.35, C.PLAYER_FOLLOW * speed)
+            self.x += (inp.mouse_x - self.x) * follow
+            self.y += (inp.mouse_y - self.y) * follow
         else:
-            self.x += inp.move_x * C.PLAYER_KEY_SPEED
-            self.y += inp.move_y * C.PLAYER_KEY_SPEED
+            self.x += inp.move_x * C.PLAYER_KEY_SPEED * speed
+            self.y += inp.move_y * C.PLAYER_KEY_SPEED * speed
         half = C.PLAYER_SIZE / 2
         self.x = max(half, min(C.WIDTH - half, self.x))
         self.y = max(half, min(C.HEIGHT - half, self.y))

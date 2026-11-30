@@ -20,8 +20,8 @@ dev = ["pytest>=7", "ruff>=0.5"]
 [project.scripts]
 orbitstrike = "orbitstrike.app:main"
 
-[tool.setuptools]
-packages = ["orbitstrike"]
+[tool.setuptools.packages.find]
+include = ["orbitstrike*"]
 
 [tool.setuptools.dynamic]
 version = { attr = "orbitstrike.__version__" }

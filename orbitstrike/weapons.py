@@ -7,6 +7,7 @@ apply_weapon_pickup().
 """
 from __future__ import annotations
 
+import copy
 import math
 from typing import TYPE_CHECKING, Dict, Optional, Type
 
@@ -124,6 +125,7 @@ class Weapon:
         self.heat = 0.0
         self.max_heat = C.MAX_HEAT
         self.overheated = False
+        self.overheat_timer = 0     # Frames seit Beginn der Überhitzung
         self.cooldown = 0
 
     def upgrade(self) -> bool:
@@ -138,27 +140,59 @@ class Weapon:
         return self.heat_per_shot
 
     def update(self, world: "World", player: "Player", firing: bool) -> None:
+        stats = world.stats
         overdrive = getattr(player, "overdrive", 0) > 0
-        if self.cooldown:
+        # Abklingzeit als Float, damit gebrochene Feuerraten (z. B. 1.3) im Mittel wirken;
+        # bei fire_rate 1.0 bleibt alles ganzzahlig und damit exakt wie bisher
+        if self.cooldown > 0:
             self.cooldown -= 1
-        if firing and not self.overheated and self.cooldown == 0:
+        if firing and not self.overheated and self.cooldown <= 0:
+            first = len(world.volley)
             self.fire(world, player)
-            self.cooldown = self.fire_delay
+            self._extra_projectiles(world, first, int(stats.get("extra_projectiles")))
+            self.cooldown += self.fire_delay / stats.get("fire_rate")
             if not overdrive:
-                self.heat += self.shot_heat()
+                self.heat += self.shot_heat() * stats.get("heat_gen")
             if self.heat >= self.max_heat:
                 self.heat = self.max_heat
                 self.overheated = True
+                self.overheat_timer = 0
                 world.emit("overheat")
         if self.heat > 0:
-            rate = C.HEAT_COOLDOWN * (4 if overdrive else 1)
+            rate = C.HEAT_COOLDOWN * (4 if overdrive else 1) * stats.get("heat_cool")
             self.heat = max(0.0, self.heat - rate)
-        if self.overheated and self.heat <= 0:
-            self.overheated = False
-            world.emit("cooled")
+        if self.overheated:
+            # Run: world.flags["overheat_lock"] begrenzt die Sperre auf so viele Frames (HEAT-Synergie)
+            self.overheat_timer += 1
+            lock = world.flags.get("overheat_lock")
+            if self.heat <= 0 or (lock and self.overheat_timer >= lock):
+                self.overheated = False
+                world.emit("cooled")
 
     def fire(self, world: "World", player: "Player") -> None:
         raise NotImplementedError
+
+    EXTRA_OFFSETS = (8, -8, 16, -16)
+
+    @classmethod
+    def _extra_projectiles(cls, world: "World", first: int, count: int) -> None:
+        """Je zusätzlichem Projektil eine Kopie des ersten Salvenprojektils, seitlich versetzt.
+
+        Die Kopie trägt bereits die skalierten Werte des Originals und wird deshalb ohne
+        erneute Skalierung hinzugefügt. Ab der fünften Kopie wiederholen sich die Versätze weiter außen.
+        """
+        if count <= 0 or len(world.volley) <= first:
+            return
+        src = world.volley[first]
+        for i in range(count):
+            off = cls.EXTRA_OFFSETS[i % 4] * (1 + i // 4 * 2)
+            dup = copy.copy(src)
+            dup.x += off
+            if hasattr(dup, "cx"):
+                dup.cx += off  # type: ignore[attr-defined]
+            if hasattr(dup, "hit_ids"):
+                dup.hit_ids = set()  # type: ignore[attr-defined]
+            world.add_player_bullet(dup, scale=False)
 
 
 class Blaster(Weapon):

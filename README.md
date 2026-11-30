@@ -75,7 +75,8 @@ Project structure
 main.py                 start script for python main.py and pyxel package
 orbitstrike/
   app.py                Pyxel setup, scene switching, settings and high score loading
-  scenes.py             title, play (pause, attract demo), settings, help, high scores, game over
+  scenes/               one module per scene: title, play (pause, attract demo), settings,
+                        help, high scores, game over; base.py holds Scene, Menu and helpers
   hud.py                in game HUD, banners and large pixel text
   world.py              the running game: entities, collisions, score, events
   director.py           stage flow: waves, bosses, stage transitions
