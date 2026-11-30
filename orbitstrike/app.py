@@ -1,10 +1,14 @@
-"""Einstiegspunkt: Pyxel initialisieren und Szenen verwalten."""
+"""Einstiegspunkt: Pyxel initialisieren, Einstellungen und Highscores laden, Szenen verwalten."""
 from __future__ import annotations
+
+from typing import Optional
 
 import pyxel
 
 from . import audio
 from . import config as C
+from . import highscores as hs
+from . import settings as st
 from .input import PyxelInput
 from .scenes import Scene, TitleScene
 
@@ -14,9 +18,13 @@ class App:
         pyxel.init(C.WIDTH, C.HEIGHT, title=C.TITLE, fps=C.FPS, quit_key=pyxel.KEY_NONE)
         pyxel.mouse(False)
         audio.setup()
+        self.settings = st.load()
+        self.highscores = hs.load()
+        self.last_name = "AAA"
+        self.apply_settings()
         self.input = PyxelInput()
         self.scene: Scene = TitleScene(self)
-        self._next: Scene | None = None
+        self._next: Optional[Scene] = None
         self.scene.enter()
 
     def run(self) -> None:  # pragma: no cover
@@ -27,6 +35,27 @@ class App:
 
     def quit(self) -> None:  # pragma: no cover
         pyxel.quit()
+
+    # ------------------------------------------------------------------ Einstellungen und Highscores
+
+    def apply_settings(self) -> None:
+        """Einstellungen auf Pyxel und Audio übertragen (nur hier wird Pyxel direkt angesprochen)."""
+        s = self.settings
+        set_enabled = getattr(audio, "set_enabled", None)
+        if set_enabled is not None:
+            set_enabled(s.music, s.sfx)
+        try:
+            pyxel.fullscreen(s.fullscreen)
+        except Exception:  # Vollbild ist z. B. im Browser nicht überall erlaubt
+            pass
+
+    def save_settings(self) -> None:
+        st.save(self.settings)
+
+    def save_highscores(self) -> None:
+        hs.save(self.highscores)
+
+    # ------------------------------------------------------------------ Ablauf
 
     def update(self) -> None:
         self.scene.update(self.input.read())

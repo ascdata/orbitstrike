@@ -6,8 +6,13 @@ Beendet sich selbst. Exit-Code != 0 bei Ausnahme.
 from __future__ import annotations
 
 import math
+import os
 import sys
+import tempfile
 from pathlib import Path
+
+# Nie echte Highscores oder Einstellungen schreiben
+os.environ.setdefault("ORBITSTRIKE_HOME", tempfile.mkdtemp(prefix="orbitstrike-smoke-"))
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -35,6 +40,11 @@ class Bot:
         world = scene.world
         if self.n == 300:
             world.score += 200  # Boss erzwingen
+        if self.n == 1000 and not world.game_over:
+            # Game Over erzwingen, damit Namenseingabe und Highscore-Liste mitlaufen
+            world.player.invuln = 0
+            world.player.shield = 0
+            world.damage_player(world.player.hp + 1)
         return InputState(
             mouse_x=240 + math.sin(t) * 180,
             mouse_y=280 + math.cos(t * 1.3) * 40,
