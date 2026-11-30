@@ -307,6 +307,7 @@ class Player(Entity):
         self.rockets = C.PLAYER_START_ROCKETS
         self.bombs = C.PLAYER_START_BOMBS
         self.shield = 0             # absorbiert Treffer, siehe powerups.py
+        self.overdrive = 0          # Frames ohne Hitzeaufbau, siehe powerups.py
         from .weapons import Blaster
 
         self.weapon = Blaster()
@@ -329,6 +330,8 @@ class Player(Entity):
         super().update(world)
         if self.invuln:
             self.invuln -= 1
+        if self.overdrive:
+            self.overdrive -= 1
 
     def draw(self) -> None:  # pragma: no cover
         if self.invuln and (self.invuln // 2) % 2:
@@ -336,3 +339,5 @@ class Player(Entity):
         gfx.draw_ship(self.x - 8, self.y - 8, C.YELLOW, tilt=self.tilt, flame=(self.age // 2) % 2)
         if self.shield:
             pyxel.circb(self.x, self.y, 12 + (self.age // 4) % 2, C.CYAN)
+        if self.overdrive and (self.overdrive > 60 or self.age % 4 < 2):
+            pyxel.circb(self.x, self.y + 1, 9, C.ORANGE if self.age % 6 < 3 else C.YELLOW)
