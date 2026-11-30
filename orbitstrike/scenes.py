@@ -516,6 +516,8 @@ class PlayScene(Scene):
             self._toggle_pause()
             return
         if self.paused:
+            # Audio-Uhr weiterlaufen lassen, damit nach einem Jingle die Musik auch in der Pause weitergeht
+            audio.handle_events([])
             self._update_pause(inp)
             return
         self._step(inp)

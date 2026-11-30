@@ -8,7 +8,7 @@ Fly through stages full of enemies, survive boss fights, chain kills into combos
 your way onto the high score table. The game runs at 480x360 pixels and 30 FPS on desktop
 and in the browser.
 
-![Screenshot](assets/ingame_screenshot.png)
+![Title screen](assets/title_screenshot.png) ![In-game screenshot](assets/ingame_screenshot.png)
 
 Features
 --------
