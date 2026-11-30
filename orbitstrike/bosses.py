@@ -111,6 +111,7 @@ class BossPart(Enemy):
 
     name = "boss_part"
     drop_chance = 0.0
+    boss_part = True   # World.apply_status: wie Bosse nie einfrieren
 
     def __init__(self, owner: "PhaseBoss", x: float, y: float) -> None:
         super().__init__(x, y)

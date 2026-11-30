@@ -22,6 +22,8 @@ def apply_loadout(world: "World", base_stats: Dict[str, float], module_ids: List
         world.hooks.off_source(old.id)
     for tag in TAGS:
         world.hooks.off_source(f"syn_{tag}")
+    if getattr(world, "modules", None):
+        world.allies.clear()  # Drohnen der alten Module verschwinden mit ihnen
     world.stats = StatBlock(base_stats)
     modules: List[Module] = []
     for item_id in module_ids:

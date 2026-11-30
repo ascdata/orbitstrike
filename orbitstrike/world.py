@@ -28,6 +28,8 @@ class World:
         self.rng = random.Random(seed)
         # Eigener Zufall fürs Zeichnen (Wackeln), damit Läufe mit und ohne Fenster gleich bleiben
         self.draw_rng = random.Random()
+        self._buffered_rocket = False
+        self._buffered_bomb = False
         self.frame = 0
         self.player = Player(C.WIDTH / 2, C.HEIGHT - 60)
         self.player_bullets: list[Entity] = []   # Bullet und Rocket
@@ -130,13 +132,16 @@ class World:
             raise ValueError(f"unbekannter Status {kind!r}")
         if not enemy.alive:
             return
-        if enemy.is_boss:
+        if enemy.is_boss or getattr(enemy, "boss_part", False):
+            # Bosse und ihre Teile (Türme folgen dem Boss im update) nie einfrieren
             if kind == "freeze":
                 kind = "slow"
             if kind == "slow":
                 frames //= 2
         if frames <= 0:
             return
+        if kind == "burn" and "burn" not in enemy.status:
+            enemy.burn_tick = 0  # neuer Brand beginnt mit vollem Intervall
         enemy.status[kind] = max(enemy.status.get(kind, 0), int(frames))
 
     def add_pickup(self, p: Entity) -> None:
@@ -266,9 +271,9 @@ class World:
             self.explode(p.x, p.y, 30)
             self.emit("player_dead")
 
-    def splash(self, x: float, y: float, radius: float, damage: float) -> None:
+    def splash(self, x: float, y: float, radius: float, damage: float, exclude: Optional[Enemy] = None) -> None:
         for e in self.enemies:
-            if e.alive and (e.x - x) ** 2 + (e.y - y) ** 2 <= (radius + e.radius) ** 2:
+            if e is not exclude and e.alive and (e.x - x) ** 2 + (e.y - y) ** 2 <= (radius + e.radius) ** 2:
                 self.damage_enemy(e, damage, source="splash", can_crit=False)
 
     def use_bomb(self) -> None:
@@ -290,9 +295,14 @@ class World:
         self.events = []
         self.volley = []
         if self.hitstop > 0:
-            # Hit-Stop: nur herunterzählen, nichts bewegt sich
+            # Hit-Stop: nur herunterzählen, nichts bewegt sich. Flanken-Eingaben merken, damit sie nicht verloren gehen
             self.hitstop -= 1
+            self._buffered_rocket = self._buffered_rocket or inp.rocket
+            self._buffered_bomb = self._buffered_bomb or inp.bomb
             return
+        want_rocket = inp.rocket or self._buffered_rocket
+        want_bomb = inp.bomb or self._buffered_bomb
+        self._buffered_rocket = self._buffered_bomb = False
         self.frame += 1
         p = self.player
 
@@ -308,13 +318,13 @@ class World:
                 self.hooks.call("overheat", self)
             elif was_overheated and not weapon.overheated:
                 self.hooks.call("cooled", self)
-            if inp.rocket and p.rockets > 0:
+            if want_rocket and p.rockets > 0:
                 p.rockets -= 1
                 rocket = Rocket(p.x, p.y - 8)
                 self.add_player_bullet(rocket)
                 self.emit("rocket")
                 self.hooks.call("rocket", self, rocket=rocket)
-            if inp.bomb:
+            if want_bomb:
                 self.use_bomb()
 
         self.director.update(self)
@@ -389,8 +399,10 @@ class World:
                     continue
                 if isinstance(b, Rocket):
                     dmg = self.hooks.filter("bullet_hit", b.damage, self, bullet=b, enemy=e)
-                    self.damage_enemy(e, dmg, source="rocket")
-                    self.splash(b.x, b.y, b.splash, b.damage / 2)
+                    src = "rocket" if b.source == "player" else b.source
+                    self.damage_enemy(e, dmg, source=src)
+                    # direkt getroffenen Gegner nicht doppelt treffen (sonst zwei Ward-Ladungen je Rakete)
+                    self.splash(b.x, b.y, b.splash, b.damage / 2, exclude=e)
                     self.explode(b.x, b.y, 16, C.CYAN)
                     b.alive = False
                     break
@@ -398,7 +410,7 @@ class World:
                     continue
                 b.hit_ids.add(e.id)
                 dmg = self.hooks.filter("bullet_hit", b.damage, self, bullet=b, enemy=e)
-                self.damage_enemy(e, dmg)
+                self.damage_enemy(e, dmg, source="bullet" if b.source == "weapon" else b.source)
                 self.add_effect(Particle(b.x, b.y, 0, 1, 6, C.WHITE))
                 if b.pierce > 0:
                     b.pierce -= 1
@@ -420,7 +432,7 @@ class World:
             if b.collides(p):
                 b.alive = False
                 self.damage_player(b.damage)
-            elif not b.grazed and (b.x - p.x) ** 2 + (b.y - p.y) ** 2 <= graze_r2:
+            elif not self.game_over and not b.grazed and (b.x - p.x) ** 2 + (b.y - p.y) ** 2 <= graze_r2:
                 b.grazed = True
                 self.emit("graze", x=b.x, y=b.y)
                 self.hooks.call("graze", self, bullet=b)

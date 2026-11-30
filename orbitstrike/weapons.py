@@ -150,7 +150,7 @@ class Weapon:
             first = len(world.volley)
             self.fire(world, player)
             self._extra_projectiles(world, first, int(stats.get("extra_projectiles")))
-            self.cooldown += self.fire_delay / stats.get("fire_rate")
+            self.cooldown += self.fire_delay / max(0.05, stats.get("fire_rate"))
             if not overdrive:
                 self.heat += self.shot_heat() * stats.get("heat_gen")
             if self.heat >= self.max_heat:

@@ -335,7 +335,7 @@ def setup() -> None:
     except Exception:  # pragma: no cover
         _base_gain = 0.125
     _ready = True
-    if os.environ.get("ORBITSTRIKE_MUTE"):
+    if os.environ.get("ORBITSTRIKE_MUTE", "").lower() in ("1", "true", "yes", "on"):
         # Stumm für Rauchtests und Skripte: Zustände weiterführen, aber nichts abspielen
         _backend = None
         return
