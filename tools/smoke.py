@@ -34,7 +34,8 @@ class Bot:
             return InputState(confirm=self.n % 20 == 0)
         world = scene.world
         if self.n == 300:
-            world.score += 200  # Boss erzwingen
+            world.director.rush = True  # Boss erzwingen
+            world.score += 200
         return InputState(
             mouse_x=240 + math.sin(t) * 180,
             mouse_y=280 + math.cos(t * 1.3) * 40,

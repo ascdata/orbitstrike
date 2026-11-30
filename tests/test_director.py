@@ -121,6 +121,7 @@ def test_difficulty_scales_and_loops_endlessly():
 def test_boss_index_wraps_with_boss_count():
     w = World(seed=5)
     w.director.boss_index = BOSS_COUNT  # nach dem letzten Boss geht es von vorn los
+    w.director.rush = True
     w.score = 10_000
     w.update(InputState())
     assert w.boss is not None
@@ -128,6 +129,7 @@ def test_boss_index_wraps_with_boss_count():
 
 def test_score_rush_spawns_boss_immediately():
     w = World(seed=4)
+    w.director.rush = True
     w.score = 1000
     w.update(InputState())
     names = [n for n, _ in w.events]
@@ -136,8 +138,19 @@ def test_score_rush_spawns_boss_immediately():
 
 def test_planets_only_outside_boss_fight():
     w = World(seed=9)
+    w.director.rush = True
     w.score = 1000
     for _ in range(600):
         w.player.invuln = 10_000
         w.update(InputState())
         assert not any(isinstance(e, Planet) for e in w.enemies)
+
+
+def test_score_does_not_skip_stage_in_normal_play():
+    # Ein großer Punktesprung (z. B. Boss-Kristall) darf die Wellen nicht überspringen
+    w = World(seed=4)
+    w.score = 100_000
+    for _ in range(30):
+        w.update(InputState())
+    assert w.boss is None
+    assert w.director.phase in ("intro", "wave")

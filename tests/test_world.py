@@ -41,6 +41,7 @@ def test_contact_damage_and_game_over():
 
 def test_boss_spawns_after_score_threshold():
     w = World(seed=4)
+    w.director.rush = True
     w.score = 1000
     run(w, 2)
     assert w.boss is not None

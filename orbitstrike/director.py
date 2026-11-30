@@ -176,6 +176,9 @@ class Director:
         self.next_boss: Optional["Boss"] = None
         self.boss_spawned = False
         self.score_for_boss = RUSH_SCORE
+        # Nur für Tests und Rauchtest: Boss sofort bei Erreichen von score_for_boss.
+        # Im echten Spiel aus, sonst würde z. B. ein Boss-Kristall die nächste Stage überspringen.
+        self.rush = False
 
     # ------------------------------------------------------------------ Eigenschaften
 
@@ -214,7 +217,7 @@ class Director:
         if self.phase == "start":
             self._start_stage(world)
 
-        if self.phase in ("intro", "wave", "pause") and world.score >= self.score_for_boss:
+        if self.rush and self.phase in ("intro", "wave", "pause") and world.score >= self.score_for_boss:
             self._begin_warning(world)
             self._spawn_boss(world)  # Abkürzung: ohne Vorlauf direkt zum Boss
             return

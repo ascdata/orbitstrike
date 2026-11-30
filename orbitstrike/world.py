@@ -181,7 +181,7 @@ class World:
                 self.combo = 0
         if self.shake:
             self.shake -= 1
-        self.starfield.speed = 2.5 if self.director.boss_active is False and self.director.timer < 60 else 1.0
+        self.starfield.speed = 2.5 if getattr(self.director, "phase", "") == "intro" else 1.0
         self.starfield.update()
 
         self.player_bullets = [b for b in self.player_bullets if b.alive]
