@@ -269,3 +269,21 @@ def test_set_volume_clamps_and_applies(fake):
     assert gains[0] == pytest.approx(audio._base_gain)
     audio.set_volume(sfx=0.5)
     assert audio.get_volume() == (1.0, 0.5)
+
+
+def test_mute_env_keeps_backend_off(monkeypatch):
+    import sys
+    import types
+
+    from orbitstrike import audio
+
+    fake = types.SimpleNamespace(
+        sounds=[types.SimpleNamespace(set=lambda *a: None) for _ in range(64)],
+        musics=[types.SimpleNamespace(set=lambda *a: None) for _ in range(8)],
+        channels=[types.SimpleNamespace(gain=0.125) for _ in range(4)],
+    )
+    monkeypatch.setitem(sys.modules, "pyxel", fake)
+    monkeypatch.setenv("ORBITSTRIKE_MUTE", "1")
+    audio.setup()
+    assert audio._backend is None
+    audio.reset()
