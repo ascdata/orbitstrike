@@ -26,6 +26,8 @@ GRAZE_MARGIN = 10           # Graze: Gegnerkugel näher als player.radius + GRAZ
 class World:
     def __init__(self, seed: Optional[int] = None, director: Optional[Director] = None) -> None:
         self.rng = random.Random(seed)
+        # Eigener Zufall fürs Zeichnen (Wackeln), damit Läufe mit und ohne Fenster gleich bleiben
+        self.draw_rng = random.Random()
         self.frame = 0
         self.player = Player(C.WIDTH / 2, C.HEIGHT - 60)
         self.player_bullets: list[Entity] = []   # Bullet und Rocket
@@ -434,8 +436,8 @@ class World:
 
     def draw(self) -> None:  # pragma: no cover
         shaking = self.shake and self.screenshake
-        ox = self.rng.uniform(-1, 1) * min(self.shake, 6) if shaking else 0
-        oy = self.rng.uniform(-1, 1) * min(self.shake, 6) if shaking else 0
+        ox = self.draw_rng.uniform(-1, 1) * min(self.shake, 6) if shaking else 0
+        oy = self.draw_rng.uniform(-1, 1) * min(self.shake, 6) if shaking else 0
         pyxel.camera(ox, oy)
         self.starfield.draw()
         for group in (self.pickups, self.enemies, self.player_bullets, self.enemy_bullets):

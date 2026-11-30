@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Dict, List
 
-from .items import Module, make_module
+from .items import TAGS, Module, make_module
 from .stats import StatBlock
 from .synergies import attach_synergies
 
@@ -17,6 +17,11 @@ def apply_loadout(world: "World", base_stats: Dict[str, float], module_ids: List
     Unbekannte IDs werden übersprungen. Die Module landen zusätzlich in world.modules.
     Für Schiffswerte plus Draft-Boni base_stats mit stats.combine_base() bilden.
     """
+    # Erneuter Aufruf: Hooks der alten Module und Synergien abmelden, sonst wirken sie doppelt
+    for old in getattr(world, "modules", []) or []:
+        world.hooks.off_source(old.id)
+    for tag in TAGS:
+        world.hooks.off_source(f"syn_{tag}")
     world.stats = StatBlock(base_stats)
     modules: List[Module] = []
     for item_id in module_ids:

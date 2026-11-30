@@ -79,3 +79,16 @@ def test_synergy_stub():
     assert synergies.SYNERGY_THRESHOLD == 3
     assert synergies.run_effects(["heat_sink"]) == {}
     synergies.attach_synergies(World(seed=1), ["heat_sink"])
+
+
+def test_apply_loadout_twice_does_not_double_hooks():
+    from orbitstrike.run.loadout import apply_loadout
+    from orbitstrike.world import World
+
+    w = World(seed=1)
+    apply_loadout(w, {}, ["heat_sink", "tungsten_tips"])
+    before = {name: len(fns) for name, fns in w.hooks._hooks.items()} if hasattr(w.hooks, "_hooks") else None
+    apply_loadout(w, {}, ["heat_sink", "tungsten_tips"])
+    after = {name: len(fns) for name, fns in w.hooks._hooks.items()} if hasattr(w.hooks, "_hooks") else None
+    assert before == after
+    assert w.stats.get("pierce") == 1
