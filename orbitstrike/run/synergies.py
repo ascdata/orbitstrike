@@ -52,6 +52,7 @@ def active_synergies(module_ids: Iterable[str]) -> List[str]:
 
 def _heat(world: "World", src: str) -> None:
     world.flags["overheat_lock"] = C.FPS
+    world.flags["overheat_lock_src"] = src   # Merker: nur selbst gesetzte Sperre wieder entfernen
 
 
 def _kinetic(world: "World", src: str) -> None:
@@ -110,14 +111,19 @@ _ATTACH: Dict[str, Callable[["World", str], None]] = {
 def attach_synergies(world: "World", module_ids: Iterable[str]) -> None:
     """Synergie-Wirkungen mit source="syn_<tag>" registrieren. Mehrfach aufrufbar.
 
-    Entfernt zuerst alle Synergie-Hooks, -Modifikatoren und -Flags, dann werden die aktiven neu
+    Entfernt zuerst alle Synergie-Hooks, -Modifikatoren, -Drohnen und selbst gesetzten Flags, dann werden die aktiven neu
     angebracht. Beim combat_start meldet jede aktive Synergie emit("synergy", tag=...).
     """
     for tag in TAGS:
         world.hooks.off_source(f"syn_{tag}")
         world.stats.remove_source(f"syn_{tag}")
-    world.flags.pop("overheat_lock", None)
+    if world.flags.pop("overheat_lock_src", None):
+        world.flags.pop("overheat_lock", None)
     world.flags.pop("synergies", None)
+    # Drohnen früherer Synergien entfernen (ihre Hooks sind oben schon abgemeldet)
+    syn_sources = {f"syn_{tag}" for tag in TAGS}
+    if any(getattr(a, "owner", "") in syn_sources for a in world.allies):
+        world.allies = [a for a in world.allies if getattr(a, "owner", "") not in syn_sources]
     active = active_synergies(module_ids)
     if not active:
         return

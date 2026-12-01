@@ -59,6 +59,8 @@ class Drone(Entity):
 class Wingman(Drone):
     """Schießt bei jeder Salve des Schiffs mit 25 % Schaden mit."""
 
+    owner = ""   # Herkunft (Modul-ID oder syn_drone), damit Synergien ihre Drohne wieder entfernen können
+
     def on_fire(self, world: "World", bullets: Any = (), **kw: Any) -> None:
         if not self.alive or not bullets:
             return
@@ -79,6 +81,7 @@ def add_wingman(world: "World", source: str) -> Optional[Wingman]:
     n = wingman_slots(world)
     side = -1 if n % 2 == 0 else 1
     drone = Wingman(world, side * (18 + (n // 2) * 12), 6 + (n // 2) * 4)
+    drone.owner = source
     if not world.add_ally(drone):
         return None
     world.hooks.on("fire", drone.on_fire, source)
@@ -194,6 +197,6 @@ class DroneLink(Module):
 
 define("wingman", "WINGMAN", "DRONE FIRES WITH 25% DAMAGE", "common", "drone", WingmanModule)
 define("orbit_saw", "ORBIT SAW", "ORBITING BLADE CUTS ENEMIES", "rare", "drone", OrbitSawModule)
-define("interceptor", "INTERCEPTOR", "DRONE SHOOTS A BULLET EVERY 2 S", "rare", "drone", InterceptorModule)
+define("interceptor", "INTERCEPTOR", "DRONE SHOOTS DOWN A BULLET EVERY 2 S", "rare", "drone", InterceptorModule)
 define("repair_bot", "REPAIR BOT", "+1 HP AFTER EVERY COMBAT", "rare", "drone", RepairBot)
 define("drone_link", "DRONE LINK", "DRONES +50% DAMAGE, SHIP +5% PER DRONE", "epic", "drone", DroneLink)

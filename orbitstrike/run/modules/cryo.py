@@ -3,6 +3,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+import pyxel
+
+from ... import config as C
 from ..items import Module
 from . import define, is_slowed, synergy_active, trigger
 
@@ -42,6 +45,8 @@ class CryoRounds(Module):
 
 
 class Shatter(Module):
+    """Wirkt nur auf Projektiltreffer (bullet_hit), nicht auf Blitz, Klinge, Splash oder Brand."""
+
     def attach(self, world: "World") -> None:
         world.hooks.on("bullet_hit", self._hit, self.id)
 
@@ -52,14 +57,42 @@ class Shatter(Module):
 
 
 class FrostWake(Module):
+    """Die Bombe hinterlässt 3 s ein Frostfeld: Überlebende und alle Gegner, die in dieser Zeit
+    nachrücken, frieren bis zum Ende des Felds ein (Bosse nur verlangsamt, siehe apply_status).
+    Nötig, weil die Bombe Nicht-Bosse vor dem Hook bomb schon tötet."""
+
     def attach(self, world: "World") -> None:
+        self.field = 0
         world.hooks.on("bomb", self._bomb, self.id)
+        world.hooks.on("tick", self._tick, self.id)
+
+    def _freeze_all(self, world: "World") -> None:
+        for e in world.enemies:
+            if e.alive and "freeze" not in e.status:
+                world.apply_status(e, "freeze", self.field)
 
     def _bomb(self, world: "World", **kw: Any) -> None:
-        for e in world.enemies:
-            if e.alive:
-                world.apply_status(e, "freeze", BOMB_FREEZE_FRAMES)
+        self.field = BOMB_FREEZE_FRAMES
+        self._freeze_all(world)
         trigger(world, self.id)
+
+    def _tick(self, world: "World", **kw: Any) -> None:
+        if self.field > 0:
+            self.field -= 1
+            if self.field > 0:
+                self._freeze_all(world)
+
+    def draw(self, world: "World") -> None:  # pragma: no cover
+        if self.field <= 0 or (self.field < 30 and self.field % 4 < 2):
+            return
+        # Frostrand am Bildschirmrand, solange das Feld aktiv ist
+        for i in range(0, C.WIDTH, 12):
+            pyxel.pset(i + (self.field % 12), 1, C.CYAN)
+            pyxel.pset(i + 6 - (self.field % 6), C.HEIGHT - 2, C.CYAN)
+        for j in range(0, C.HEIGHT, 12):
+            pyxel.pset(1, j + (self.field % 12), C.CYAN)
+            pyxel.pset(C.WIDTH - 2, j + 6 - (self.field % 6), C.CYAN)
+        pyxel.rectb(0, 0, C.WIDTH, C.HEIGHT, C.LIGHT_BLUE)
 
 
 class AbsoluteZero(Module):

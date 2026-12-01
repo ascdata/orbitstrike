@@ -14,9 +14,13 @@ if TYPE_CHECKING:  # pragma: no cover
     from ...world import World
 
 
-def add_rockets(world: "World", n: int) -> None:
+def add_rockets(world: "World", n: int) -> bool:
+    """Raketen bis zur Obergrenze auffüllen. True, wenn sich etwas geändert hat."""
     p = world.player
+    if p.rockets >= MAX_ROCKETS:
+        return False
     p.rockets = min(MAX_ROCKETS, p.rockets + n)
+    return True
 
 
 class AmmoPrinter(Module):
@@ -30,8 +34,8 @@ class AmmoPrinter(Module):
         self.timer += 1
         if self.timer >= self.INTERVAL:
             self.timer = 0
-            add_rockets(world, 1)
-            trigger(world, self.id)
+            if add_rockets(world, 1):
+                trigger(world, self.id)
 
 
 class PayloadPlus(StatModule):
@@ -44,8 +48,8 @@ class KillReload(Module):
 
     def _killed(self, world: "World", enemy: Any = None, **kw: Any) -> None:
         if enemy is not None and enemy.elite:
-            add_rockets(world, 2)
-            trigger(world, self.id)
+            if add_rockets(world, 2):
+                trigger(world, self.id)
 
 
 class MicroMissiles(Module):

@@ -18,13 +18,14 @@ if TYPE_CHECKING:  # pragma: no cover
 
 
 class GlassCannon(Module):
-    """Schaden +50 %, Max-HP -40 %. Die HP-Kürzung gilt je World nur einmal (Flag glass_cannon)."""
+    """Schaden +50 %, Max-HP -40 % (gerundet, mindestens 1). Die Kürzung gilt je World nur einmal
+    (Flag glass_cannon); RunState.max_hp bleibt ungekürzt, HP werden auf player.max_hp begrenzt."""
 
     def attach(self, world: "World") -> None:
         world.stats.add(Modifier("damage", "mul", 1.5, self.id))
         if not world.flags.get("glass_cannon"):
             p = world.player
-            p.max_hp *= 0.6
+            p.max_hp = float(max(1, round(p.max_hp * 0.6)))
             p.hp = min(p.hp, p.max_hp)
             world.flags["glass_cannon"] = True
 
@@ -41,13 +42,15 @@ class PhoenixCore(Module):
     """
 
     def attach(self, world: "World") -> None:
-        if world.flags.get("phoenix_used_before"):
+        if world.flags.get("phoenix_used_before") or world.flags.get("phoenix_used"):
             return
         world.hooks.on("player_dying", self._dying, self.id)
 
     def _dying(self, hp: float, world: "World", **kw: Any) -> float:
         if hp > 0:
             return hp   # schon von einem anderen Modul gerettet
+        if any(m.id == "emergency_field" and not getattr(m, "used", True) for m in world.modules):
+            return hp   # EMERGENCY FIELD rettet zuerst (einmal je Gefecht), Phoenix bleibt für später
         p = world.player
         world.flags["phoenix_used"] = True
         world.hooks.off_source(self.id)
@@ -56,6 +59,23 @@ class PhoenixCore(Module):
         world.add_effect(Shockwave(p.x, p.y, 60, C.ORANGE, life=24))
         trigger(world, self.id)
         return p.max_hp * 0.5
+
+
+# Ankerwerte, aus denen Gegner ihre Position jeden Frame neu berechnen (enemies.py)
+_X_ANCHORS = ("x0", "home_x")
+_Y_ANCHORS = ("base_y", "hold_y")
+
+
+def nudge(enemy: Any, dx: float, dy: float) -> None:
+    """Gegner verschieben, samt Ankerwerten, damit sein eigenes update den Zug nicht überschreibt."""
+    enemy.x += dx
+    enemy.y += dy
+    for name in _X_ANCHORS:
+        if hasattr(enemy, name):
+            setattr(enemy, name, getattr(enemy, name) + dx)
+    for name in _Y_ANCHORS:
+        if hasattr(enemy, name):
+            setattr(enemy, name, getattr(enemy, name) + dy)
 
 
 class BlackHole(Entity):
@@ -99,8 +119,7 @@ class BlackHole(Entity):
             d = math.sqrt(d2)
             if d > 1:
                 step = min(d, self.ENEMY_PULL)
-                e.x += dx / d * step
-                e.y += dy / d * step
+                nudge(e, dx / d * step, dy / d * step)
             if d <= self.CORE + e.radius and self.age % self.DAMAGE_GAP == 0:
                 world.damage_enemy(e, self.DAMAGE, source="singularity", can_crit=False)
 

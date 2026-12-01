@@ -108,6 +108,8 @@ def test_names_are_uppercase_and_short():
         assert d.name == d.name.upper() and d.desc == d.desc.upper()
         assert d.name.replace(" ", "_").lower() == mid
         assert 0 < len(d.desc) <= 40
+    assert "SHOOTS DOWN" in get_item("interceptor").desc
+    assert "LETHAL" in get_item("emergency_field").desc
 
 
 # ---------------------------------------------------------------------- HEAT
@@ -472,6 +474,31 @@ def test_frost_wake_bomb_freezes_survivors():
     assert "freeze" in e.status and e.status["freeze"] >= 80
 
 
+def test_frost_wake_field_freezes_enemies_arriving_after_bomb():
+    w = arena(["frost_wake"])
+    w.update(InputState(bomb=True))
+    late = Drifter(200, 60, level=1.0)
+    w.add_enemy(late)
+    w.update(InputState())
+    assert "freeze" in late.status
+    y = late.y
+    for _ in range(20):
+        w.update(InputState())
+    assert late.y == y                      # eingefroren bewegt er sich nicht
+    for _ in range(3 * C.FPS):
+        w.update(InputState())
+    after = Drifter(300, 60, level=1.0)
+    w.add_enemy(after)
+    w.update(InputState())
+    assert "freeze" not in after.status     # Frostfeld ist nach 3 s vorbei
+    w2 = arena([])
+    w2.update(InputState(bomb=True))
+    plain = Drifter(200, 60, level=1.0)
+    w2.add_enemy(plain)
+    w2.update(InputState())
+    assert "freeze" not in plain.status
+
+
 @covers("absolute_zero")
 def test_absolute_zero_spreads_slow_on_kill():
     w = arena(["absolute_zero"])
@@ -571,6 +598,92 @@ def test_singularity_adds_black_hole_to_normal_bomb():
     for _ in range(4 * C.FPS):
         w.update(InputState())
     assert not [a for a in w.allies if type(a).__name__ == "BlackHole"]
+
+
+def test_singularity_pulls_enemies_arriving_after_bomb():
+    def run(ids):
+        w = arena(ids)
+        w.update(InputState(bomb=True))
+        e = Drifter(120, 100, level=1.0)
+        w.add_enemy(e)
+        for _ in range(30):
+            w.update(InputState())
+        hx, hy = w.player.x, max(60.0, w.player.y - 120)
+        return abs(e.x - hx) + abs(e.y - hy), e.alive
+
+    with_hole, _ = run(["singularity"])
+    without, _ = run([])
+    assert with_hole < without - 20
+
+
+# ---------------------------------------------------------------------- Zusammenspiel
+
+
+@pytest.mark.parametrize("order", [["emergency_field", "phoenix_core"], ["phoenix_core", "emergency_field"]])
+def test_emergency_field_saves_before_phoenix_in_any_order(order):
+    w = arena(order)
+    p = w.player
+    w.damage_player(99)
+    assert p.hp == 1 and not w.flags.get("phoenix_used")
+    p.invuln = 0
+    w.damage_player(99)
+    assert not w.game_over and w.flags["phoenix_used"] is True
+    assert p.hp == pytest.approx(p.max_hp * 0.5)
+    p.invuln = 0
+    w.damage_player(99)
+    assert w.game_over
+
+
+def test_phoenix_not_reattached_after_use_in_same_world():
+    w = arena(["phoenix_core"])
+    w.damage_player(99)
+    apply_loadout(w, {}, ["phoenix_core"])
+    w.player.invuln = 0
+    w.damage_player(99)
+    assert w.game_over
+
+
+def test_glass_cannon_rounds_max_hp():
+    w = World(seed=1)
+    w.player.hp = w.player.max_hp = 9.0
+    apply_loadout(w, {}, ["glass_cannon"])
+    assert w.player.max_hp == 5.0 and w.player.hp == 5.0
+
+
+def test_static_build_no_trigger_without_target():
+    w = arena(["static_build"])
+    e = dummy(w)
+    for _ in range(10):
+        hit(w, e, 1.0)
+    assert not events(w, "chain") and triggers(w, "static_build") == 0
+
+
+def test_drone_link_counts_interceptor():
+    w = arena(["interceptor", "drone_link"])
+    assert hit(w, dummy(w), 1.0) == pytest.approx(1.05)
+
+
+def test_apply_loadout_twice_with_all_modules_is_idempotent():
+    w = arena(ALL_MODULE_IDS)
+
+    def snap() -> tuple:
+        return ({k: len(v) for k, v in w.hooks._hooks.items()}, len(w.allies), len(w.stats.mods), w.player.max_hp)
+
+    before = snap()
+    apply_loadout(w, {}, list(ALL_MODULE_IDS))
+    assert snap() == before
+
+
+def test_ally_limit_32_is_reached_and_held():
+    w = arena(["singularity", "wingman", "orbit_saw", "interceptor"])
+    before = len(w.allies)                  # 3 Drohnen plus Wingman der DRONE-Synergie
+    w.player.bombs = 50
+    for _ in range(40):
+        w.use_bomb()
+    assert len(w.allies) == 32
+    assert triggers(w, "singularity") == 32 - before
+    w.update(InputState(fire=True))
+    assert len(w.allies) <= 32
 
 
 # ---------------------------------------------------------------------- Gesamt

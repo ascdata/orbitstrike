@@ -121,4 +121,4 @@ define("capacitor", "CAPACITOR", "START EVERY COMBAT WITH 1 SHIELD", "common", "
 define("overshield", "OVERSHIELD", "MAX SHIELD +1, RECHARGES EVERY 20 S", "rare", "shield", Overshield)
 define("reflector", "REFLECTOR", "SHIELD HITS THROW BACK 5 BULLETS", "rare", "shield", Reflector)
 define("graze_core", "GRAZE CORE", "GRAZES COOL 2 HEAT AND GIVE SCRAP", "rare", "shield", GrazeCore)
-define("emergency_field", "EMERGENCY FIELD", "BELOW 30% HP: 3 S INVULNERABLE", "epic", "shield", EmergencyField)
+define("emergency_field", "EMERGENCY FIELD", "LOW HP OR LETHAL HIT: 3 S SAFE", "epic", "shield", EmergencyField)

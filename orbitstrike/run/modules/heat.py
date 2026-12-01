@@ -35,6 +35,8 @@ def heat_ratio(world: "World") -> float:
 
 
 class ThermalCore(Module):
+    """Wirkt nur auf Projektiltreffer (bullet_hit), nicht auf Blitz, Klinge, Splash oder Brand."""
+
     def attach(self, world: "World") -> None:
         world.hooks.on("bullet_hit", self._hit, self.id)
 

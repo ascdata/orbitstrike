@@ -104,8 +104,8 @@ class StaticBuild(Module):
             return dmg
         self.count += 1
         if self.count % self.EVERY == 0:
-            discharge(world, enemy.x, enemy.y, {enemy.id})
-            trigger(world, self.id)
+            if discharge(world, enemy.x, enemy.y, {enemy.id}):
+                trigger(world, self.id)
         return dmg
 
 

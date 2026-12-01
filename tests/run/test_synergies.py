@@ -37,6 +37,21 @@ def test_heat_synergy_limits_overheat_lock_and_is_removed_again():
     assert "overheat_lock" not in w.flags
 
 
+def test_overheat_lock_from_elsewhere_survives_loadout():
+    w = arena([])
+    w.flags["overheat_lock"] = 10
+    apply_loadout(w, {}, ["heat_sink"])
+    assert w.flags["overheat_lock"] == 10
+
+
+def test_attach_synergies_twice_leaves_no_orphan_drone():
+    w = arena(["wingman", "orbit_saw", "interceptor"])
+    synergies.attach_synergies(w, [m.id for m in w.modules])
+    assert len(w.allies) == 4
+    w.update(InputState(fire=True))
+    assert len([b for b in w.player_bullets if b.source == "drone"]) == 2
+
+
 def test_kinetic_synergy_pierce():
     assert arena(["targeting_lens", "hollow_point", "rail_accelerator"]).stats.get("pierce") == 1
     assert arena(["tungsten_tips", "hollow_point", "rail_accelerator"]).stats.get("pierce") == 2
