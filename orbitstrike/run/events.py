@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from typing import Callable, List, Optional, Set
 
 from .rewards import gain_scrap, weapon_max_level
-from .state import RunState, heal
+from .state import RunState, effective_hp, heal, raise_max_hp
 
 
 @dataclass
@@ -55,13 +55,13 @@ def _scrap_at_least(amount: int) -> Callable[[RunState], bool]:
 
 
 def _can_pay_hp(amount: float) -> Callable[[RunState], bool]:
-    return lambda s: s.hp - amount >= 1
+    return lambda s: effective_hp(s) - amount >= 1
 
 
 def _pay_hp(state: RunState, amount: float) -> None:
     """HP-Preis zahlen. Die Verfügbarkeit stellt sicher, dass danach 1 HP bleibt; die Klemme
     greift nur, wenn resolve an available vorbei aufgerufen wird."""
-    state.hp = max(1.0, state.hp - amount)
+    state.hp = max(1.0, effective_hp(state) - amount)
 
 
 def _spend(state: RunState, attr: str, amount: int) -> None:
@@ -81,8 +81,7 @@ def _heal(state: RunState, amount: float) -> None:
 
 
 def _raise_max_hp(state: RunState, amount: float) -> None:
-    state.max_hp += amount
-    state.hp += amount
+    raise_max_hp(state, amount)
 
 
 def _lower_max_hp(state: RunState, amount: float) -> None:

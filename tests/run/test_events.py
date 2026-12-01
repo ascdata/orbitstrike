@@ -7,7 +7,7 @@ from orbitstrike.run import events
 from orbitstrike.run.events import EVENTS, Choice, EventDef, EventOutcome, pick_event, resolve_choice
 from orbitstrike.run.rewards import SOURCES
 from orbitstrike.run.rng import rng_for
-from orbitstrike.run.state import RunState
+from orbitstrike.run.state import RunState, effective_hp
 
 TITLES = ("DERELICT FREIGHTER", "SMUGGLER", "WORMHOLE", "ANCIENT BEACON", "REFUGEE SHIP", "ROGUE AI",
           "SOLAR FLARE", "BLACK MARKET SURGEON", "GRAVEYARD OF SHIPS", "PIRATE TOLL", "CRYSTAL NURSERY",
@@ -110,15 +110,16 @@ def test_hp_price_is_always_paid_in_full(monkeypatch):
     real = events._pay_hp
 
     def spy(state, amount):
-        before = state.hp
+        before = effective_hp(state)   # GLASS CANNON: gezahlt wird von den effektiven HP
         real(state, amount)
         paid.append((amount, before, state.hp))
 
     monkeypatch.setattr(events, "_pay_hp", spy)
     for ev in EVENTS:
         for ci, choice in enumerate(ev.choices):
-            for hp in HP_LEVELS:
-                s = _at_hp(hp)
+            for raw in HP_LEVELS:
+                s = _at_hp(raw)
+                hp = effective_hp(s)
                 if not choice.available(s):
                     assert choice.hp_cost > 0 and hp - choice.hp_cost < 1 or choice.hp_cost == 0
                     continue
@@ -126,7 +127,7 @@ def test_hp_price_is_always_paid_in_full(monkeypatch):
                     assert hp - choice.hp_cost >= 1, (ev.id, choice.label, hp)
                 for seed in range(10):
                     paid.clear()
-                    choice.resolve(_at_hp(hp), rng_for(seed, "hp", ev.id, ci))
+                    choice.resolve(_at_hp(raw), rng_for(seed, "hp", ev.id, ci))
                     for amount, before, after in paid:
                         assert amount == choice.hp_cost, (ev.id, choice.label)
                         assert after == before - amount, (ev.id, choice.label, hp)

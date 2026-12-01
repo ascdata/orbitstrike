@@ -45,6 +45,23 @@ def heal(state: "RunState", amount: float) -> None:
     state.hp = max(float(state.hp), min(effective_max_hp(state), float(state.hp) + amount))
 
 
+def raise_max_hp(state: "RunState", amount: float) -> None:
+    """Max-HP und HP um amount anheben; HP höchstens bis zur effektiven Grenze (nie senken)."""
+    old = float(state.hp)
+    state.max_hp += amount
+    state.hp = max(old, min(old + amount, effective_max_hp(state)))
+
+
+def add_module(state: "RunState", item_id: str) -> None:
+    """Modul in den Run aufnehmen. GLASS CANNON kappt HP sofort auf die effektive Grenze,
+    sonst ließen sich HP-Preise mit HP über der Gefechtsgrenze gratis zahlen."""
+    if item_id in state.modules:
+        return
+    state.modules.append(item_id)
+    if item_id == GLASS_CANNON_ID:
+        state.hp = min(float(state.hp), effective_max_hp(state))
+
+
 def _default_counters() -> Dict[str, int]:
     return {k: 0 for k in COUNTER_KEYS}
 

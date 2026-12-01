@@ -29,7 +29,7 @@ from .rewards import (
     weapon_max_level,
     weapon_switch_offer,
 )
-from .state import RunState, effective_max_hp
+from .state import RunState, effective_hp, effective_max_hp
 
 PRICES: Dict[str, int] = {"common": 40, "rare": 70, "epic": 110, "legendary": 160}
 # Dienste und Waffen haben feste Grundpreise (Spec nennt nur Modulpreise)
@@ -191,7 +191,7 @@ def _blocked(state: RunState, shop: Shop, i: int) -> Optional[str]:
 
 
 def _hp_affordable(state: RunState, cost: int) -> bool:
-    return run_value(state, "hp_payment", 0) > 0 and state.hp - hp_cost(cost) >= 1
+    return run_value(state, "hp_payment", 0) > 0 and effective_hp(state) - hp_cost(cost) >= 1
 
 
 def can_buy(state: RunState, shop: Shop, i: int) -> Tuple[bool, str]:
@@ -215,7 +215,7 @@ def buy(state: RunState, shop: Shop, i: int, pay_hp: bool = False) -> bool:
     if pay_hp:
         if not _hp_affordable(state, cost):
             return False
-        state.hp -= hp_cost(cost)
+        state.hp = effective_hp(state) - hp_cost(cost)
     else:
         if state.scrap < cost:
             return False

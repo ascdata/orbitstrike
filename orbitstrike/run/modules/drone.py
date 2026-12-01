@@ -9,6 +9,7 @@ import pyxel
 from ... import config as C
 from ...entities import Bullet, Effect, Entity
 from ..items import Module
+from ..state import heal
 from . import define, has_module, trigger
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -179,7 +180,7 @@ class InterceptorModule(Module):
 
 class RepairBot(Module):
     def on_combat_end(self, state: Any) -> None:
-        state.hp = min(state.max_hp, state.hp + 1)
+        heal(state, 1)
 
 
 class DroneLink(Module):

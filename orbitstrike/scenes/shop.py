@@ -22,6 +22,7 @@ from ..run import meta as M
 from ..run import rewards
 from ..run import shop as S
 from ..run.rng import rng_for
+from ..run.state import effective_hp
 from .base import big_text_center
 from .draft import Rect, RewardScene, offer_color, offer_kind_text, wrap_text
 
@@ -66,7 +67,7 @@ class ShopScene(RewardScene):
         if not ok:
             return False, why
         if self.pay_hp:
-            if self.state.hp - S.hp_cost(self.price(i)) >= 1:
+            if effective_hp(self.state) - S.hp_cost(self.price(i)) >= 1:
                 return True, ""
             return False, "NO HP"
         if why == "HP":

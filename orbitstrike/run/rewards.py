@@ -14,7 +14,7 @@ from typing import Dict, List, Optional, Sequence, Set, Tuple
 
 from . import synergies
 from .items import RARITIES, ItemDef, all_items, run_effect
-from .state import RunState, heal
+from .state import RunState, add_module, heal, raise_max_hp
 
 OFFER_KINDS = ("module", "weapon_level", "weapon_switch", "stat", "repair", "rockets", "bomb")
 SOURCES = ("combat", "elite", "boss", "treasure")
@@ -237,8 +237,8 @@ def apply_offer(state: RunState, offer: Offer) -> None:
     """Gewähltes oder gekauftes Angebot auf den Run anwenden."""
     kind = offer.kind
     if kind == "module":
-        if offer.item_id and offer.item_id not in state.modules:
-            state.modules.append(offer.item_id)
+        if offer.item_id:
+            add_module(state, offer.item_id)
     elif kind == "weapon_level":
         state.weapon_level = _clamp_level(state.weapon_kind, state.weapon_level + 1)
     elif kind == "weapon_switch":
@@ -252,8 +252,7 @@ def apply_offer(state: RunState, offer: Offer) -> None:
         state.bonus_stats[key] = state.bonus_stats.get(key, 0.0) + float(value)
         # Ressourcen wirken sofort; damage verrechnet stats.combine_base im Gefecht
         if key == "max_hp":
-            state.max_hp += value
-            state.hp += value
+            raise_max_hp(state, value)
         elif key == "rockets":
             state.rockets += int(value)
         elif key == "bombs":
