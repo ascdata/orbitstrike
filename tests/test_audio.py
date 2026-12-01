@@ -47,6 +47,7 @@ class FakeBackend:
 def clean_state(monkeypatch):
     monkeypatch.setattr(audio, "_backend", None)
     monkeypatch.setattr(audio, "_ready", False)
+    monkeypatch.setattr(audio, "_music_slots", None, raising=False)
     audio.reset()
     audio.set_enabled(True, True)
     audio.set_volume(1.0, 1.0)
@@ -428,4 +429,32 @@ def test_setup_registers_extra_music_slots(monkeypatch):
     assert len(musics) == max(d[0] for d in audio._MUSIC_DEFS.values()) + 1
     assert registered["musics"] == len(audio._MUSIC_DEFS)
     assert max(registered["sounds"]) < 64
+    audio.reset()
+
+
+def test_music_beyond_pyxel_slots_is_skipped(monkeypatch, fake):
+    """Pyxel mit fester Musikliste (kein append): shop bleibt stumm statt zu stürzen."""
+    import sys
+    import types
+
+    class FakeMusic:
+        def set(self, *seqs):
+            pass
+
+    fake_pyxel = types.SimpleNamespace(
+        sounds=[types.SimpleNamespace(set=lambda *a: None) for _ in range(64)],
+        musics=tuple(FakeMusic() for _ in range(8)),     # Tupel: lässt sich nicht verlängern
+        channels=[types.SimpleNamespace(gain=0.125) for _ in range(4)],
+        Music=FakeMusic,
+    )
+    monkeypatch.setitem(sys.modules, "pyxel", fake_pyxel)
+    monkeypatch.setenv("ORBITSTRIKE_MUTE", "1")
+    monkeypatch.setattr(audio, "_music_slots", None)
+    audio.setup()
+    monkeypatch.setattr(audio, "_backend", fake)
+    assert audio._MUSIC_DEFS["shop"][0] >= 8
+    audio.play_music("shop")
+    assert fake.played_music() == []
+    audio.play_music("map")
+    assert fake.played_music() == [audio._MUSIC_DEFS["map"][0]]
     audio.reset()

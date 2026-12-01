@@ -189,22 +189,15 @@ def _panel(x: float, y: float, w: float, h: float) -> None:  # pragma: no cover
 # ---------------------------------------------------------------------- HUD
 
 
-def draw_hud(world, state: Optional[HudState] = None, best: int = 0) -> None:  # pragma: no cover (Grafik)
+def draw_hud(world, state: Optional[HudState] = None, best: int = 0,
+             show_score: bool = True) -> None:  # pragma: no cover (Grafik)
+    """Gefechts-HUD. show_score=False blendet SCORE, HI und Combo aus (Run-Gefecht)."""
     p = world.player
     score = state.shown_score if state is not None else world.score
 
-    # Oben links: Punkte, Bestwert, Combo
-    pyxel.text(8, 6, "SCORE", C.GRAY)
-    big_text(8 + 1, 13 + 1, f"{score:07d}", C.NAVY, 2)
-    big_text(8, 13, f"{score:07d}", C.WHITE, 2)
-    hi = max(best, world.score)
-    pyxel.text(70, 6, f"HI {hi:07d}", C.YELLOW if world.score >= best > 0 else C.GRAY)
-    if world.combo >= 2:
-        col = C.YELLOW if world.multiplier > 1 else C.WHITE
-        gfx.text_shadow(8, 28, f"x{world.multiplier}  COMBO {world.combo}", col)
-        ratio = world.combo_timer / max(1, C.COMBO_TIMEOUT)
-        pyxel.rect(8, 36, 60, 2, C.NAVY)
-        pyxel.rect(8, 36, max(1, int(60 * ratio)), 2, C.RED if ratio < 0.3 else col)
+    # Oben links: Punkte, Bestwert, Combo (nur Arcade)
+    if show_score:
+        _draw_score(world, score, best)
 
     # Oben rechts: Stage und Welle
     boss = world.boss
@@ -277,6 +270,20 @@ def draw_hud(world, state: Optional[HudState] = None, best: int = 0) -> None:  #
 
     if state is not None:
         draw_banner(state.banner, world.frame)
+
+
+def _draw_score(world, score: int, best: int) -> None:  # pragma: no cover (Grafik)
+    pyxel.text(8, 6, "SCORE", C.GRAY)
+    big_text(8 + 1, 13 + 1, f"{score:07d}", C.NAVY, 2)
+    big_text(8, 13, f"{score:07d}", C.WHITE, 2)
+    hi = max(best, world.score)
+    pyxel.text(70, 6, f"HI {hi:07d}", C.YELLOW if world.score >= best > 0 else C.GRAY)
+    if world.combo >= 2:
+        col = C.YELLOW if world.multiplier > 1 else C.WHITE
+        gfx.text_shadow(8, 28, f"x{world.multiplier}  COMBO {world.combo}", col)
+        ratio = world.combo_timer / max(1, C.COMBO_TIMEOUT)
+        pyxel.rect(8, 36, 60, 2, C.NAVY)
+        pyxel.rect(8, 36, max(1, int(60 * ratio)), 2, C.RED if ratio < 0.3 else col)
 
 
 def draw_banner(b: Optional[Banner], frame: int) -> None:  # pragma: no cover (Grafik)

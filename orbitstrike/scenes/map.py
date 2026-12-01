@@ -1,7 +1,8 @@
 """Sternenkarte eines Sektors: Route wählen, Knoten betreten.
 
 Die Szene spricht nur über das Controller-Protokoll mit dem Run:
-controller.state (RunState), controller.map (SectorMap), controller.choose_node(node_id).
+controller.state (RunState), controller.map (SectorMap), controller.choose_node(node_id),
+für das Kartenmenü (ESC) optional controller.save() und controller.abandon().
 update() ruft Pyxel nie auf; Symbole entstehen ausschließlich aus Pyxel-Primitiven.
 """
 from __future__ import annotations
@@ -12,11 +13,12 @@ from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple
 
 import pyxel
 
+from .. import audio
 from .. import config as C
 from .. import gfx
 from ..input import InputState
 from ..run.mapgen import MapNode
-from .base import _StarScene
+from .base import Menu, _StarScene, big_text_center
 
 if TYPE_CHECKING:  # pragma: no cover
     from ..app import App
@@ -56,9 +58,14 @@ BOSS_RADIUS = 12
 HIT_RADIUS = 13
 HEADER_H = 16
 MODULE_BAR_Y = 334
+HINT_Y = MODULE_BAR_Y - 12          # Hinweiszeile y=322, zwischen unterster Knotenreihe und Modulleiste
+MENU_BOX = (C.WIDTH / 2 - 100, 120, 200, 110)
 
 
 class MapScene(_StarScene):
+    # Kartenmenü per ESC/P: weiter, zum Titel (Run bleibt gespeichert) oder Run aufgeben
+    MENU_ITEMS = ("RESUME", "TITLE", "ABANDON RUN")
+
     def __init__(self, app: "App", controller: Any) -> None:
         super().__init__(app)
         self.controller = controller
@@ -66,6 +73,11 @@ class MapScene(_StarScene):
         self.hover: Optional[str] = None
         # zuletzt gesehene Position, bei Änderung startet die Auswahl wieder beim ersten Knoten
         self._seen_position: Optional[str] = controller.state.position
+        self.menu_open = False
+        self.menu = Menu(self.MENU_ITEMS, MENU_BOX[1] + 46, spacing=18, width=160)
+
+    def enter(self) -> None:
+        audio.play_music("map")
 
     # ------------------------------------------------------------------ Logik
 
@@ -99,8 +111,43 @@ class MapScene(_StarScene):
                 return node.id
         return None
 
+    def _toggle_menu(self) -> None:
+        self.menu_open = not self.menu_open
+        self.menu.index = 0
+        self.hover = None
+
+    def _update_menu(self, inp: InputState) -> None:
+        if inp.back or inp.pause:
+            self._toggle_menu()
+            return
+        action = self.menu.update(inp)
+        if action is None or action[0] != "select":
+            return
+        choice = self.MENU_ITEMS[action[1]]
+        if choice == "RESUME":
+            self._toggle_menu()
+        elif choice == "TITLE":
+            # Auf der Karte ist pending None: der gespeicherte Run lässt sich mit CONTINUE RUN fortsetzen
+            save = getattr(self.controller, "save", None)
+            if save is not None:
+                save()
+            from .title import TitleScene
+
+            self.app.change(TitleScene(self.app))
+        elif choice == "ABANDON RUN":
+            self.menu_open = False
+            abandon = getattr(self.controller, "abandon", None)
+            if abandon is not None:
+                abandon()
+
     def update(self, inp: InputState) -> None:
         super().update(inp)
+        if self.menu_open:
+            self._update_menu(inp)
+            return
+        if inp.back or inp.pause:
+            self._toggle_menu()
+            return
         position = self.controller.state.position
         if position != self._seen_position:
             self._seen_position = position
@@ -179,7 +226,20 @@ class MapScene(_StarScene):
         self._draw_tooltip()
         self._draw_header()
         self._draw_modules()
-        gfx.text_center(MODULE_BAR_Y - 12, "LEFT/RIGHT OR MOUSE TO PICK   ENTER OR CLICK TO JUMP", C.GRAY)
+        gfx.text_center(HINT_Y, "LEFT/RIGHT OR MOUSE TO PICK   ENTER OR CLICK TO JUMP   ESC MENU", C.GRAY)
+        if self.menu_open:
+            self._draw_menu()
+
+    def _draw_menu(self) -> None:  # pragma: no cover (Grafik)
+        pyxel.dither(0.6)
+        pyxel.rect(0, 0, C.WIDTH, C.HEIGHT, C.BLACK)
+        pyxel.dither(1.0)
+        x, y, w, h = MENU_BOX
+        pyxel.rect(x, y, w, h, C.BLACK)
+        pyxel.rectb(x, y, w, h, C.LIGHT_BLUE)
+        big_text_center(y + 12, "STAR MAP", C.WHITE, 3)
+        self.menu.draw()
+        gfx.text_center(y + h - 12, "RUN STAYS SAVED ON TITLE", C.GRAY)
 
     def _draw_tooltip(self) -> None:  # pragma: no cover (Grafik)
         node = self.tooltip_node()

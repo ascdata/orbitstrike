@@ -51,10 +51,18 @@ class EventScene(RewardScene):
         return out
 
     def rng(self) -> random.Random:
-        """Fester Zufall je Knoten und Ereignis (gleiches Ergebnis beim erneuten Spielen)."""
+        """Fester Zufall je Knoten und Ereignis (gleiches Ergebnis beim erneuten Spielen).
+
+        Quelle ist der Controller (übergebener RNG oder controller.event_rng); der eigene
+        Schlüssel ist nur der Rückfall ohne Controller-Methode.
+        """
         if self._rng is None:
-            s = self.state
-            self._rng = rng_for(s.seed, "event", s.sector, s.position, self.event.id)
+            source = getattr(self.controller, "event_rng", None)
+            if source is not None:
+                self._rng = source(self.event)
+            else:
+                s = self.state
+                self._rng = rng_for(s.seed, "event", s.sector, s.position, self.event.id)
         return self._rng
 
     # ------------------------------------------------------------------ Abfragen

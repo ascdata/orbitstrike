@@ -2,7 +2,7 @@
 
 Ablauf: bei encounter_clear 60 Frames Siegesbanner (DARKNESS endet, Restkugeln verschwinden),
 dann controller.combat_finished(harvest(world)); bei Game Over nach 60 Frames ebenso (verloren).
-Pause-Menü: RESUME, SETTINGS, ABANDON RUN. Run-HUD (Task 11) und Saft (Task 12) werden per
+Pause-Menü: RESUME, SETTINGS, ABANDON RUN (bucht harvest(world) als Niederlage). Run-HUD (Task 11) und Saft (Task 12) werden per
 Import mit Rückfall eingebunden. update() ruft Pyxel nie auf.
 """
 from __future__ import annotations
@@ -111,8 +111,9 @@ class RunPlayScene(Scene):
 
             self.app.change(SettingsScene(self.app, back_to=self))
         elif choice == "ABANDON RUN":
+            # Laufendes Gefecht mitbuchen (Zähler, gesehene Gegner); der Controller wertet es als Niederlage
             self.reported = True
-            self.controller.abandon()
+            self.controller.abandon(harvest(self.world))
 
     def _step(self, inp: InputState) -> None:
         w = self.world
@@ -146,7 +147,7 @@ class RunPlayScene(Scene):
         w.draw()
         if self.juice is not None:
             self.juice.draw()
-        draw_hud(w, self.hud, 0)
+        draw_hud(w, self.hud, 0, show_score=False)   # Arcade-Punkte haben im Run keine Bedeutung
         state = self.controller.state
         if self._draw_run_hud is not None:
             self._draw_run_hud(w, state)

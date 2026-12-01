@@ -130,3 +130,71 @@ def test_index_resets_when_position_changes():
     ctrl.state.visited.append(ctrl.chosen)
     sc.update(InputState())
     assert sc.selected().id == succ[0].id
+
+
+# ---------------------------------------------------------------------- Kartenmenü (ESC)
+
+
+class MenuController(FakeController):
+    def __init__(self, sector_map) -> None:
+        super().__init__(sector_map)
+        self.saved = 0
+        self.abandoned = 0
+
+    def save(self) -> None:
+        self.saved += 1
+
+    def abandon(self, result=None) -> None:
+        self.abandoned += 1
+
+
+def open_menu(ctrl):
+    app = FakeApp()
+    sc = MapScene(app, ctrl)
+    sc.update(InputState())
+    sc.update(InputState(back=True, pause=True))     # ESC meldet back und pause
+    assert sc.menu_open
+    return app, sc
+
+
+def test_escape_opens_menu_and_blocks_map_input():
+    ctrl = MenuController(generate_map(1, 1, 0))
+    app, sc = open_menu(ctrl)
+    assert sc.MENU_ITEMS == ("RESUME", "TITLE", "ABANDON RUN")
+    target = ctrl.map.starts()[0]
+    x, y = sc.node_pos(target)
+    sc.update(InputState(mouse_x=x, mouse_y=y, click=True))
+    assert ctrl.chosen is None
+    sc.update(InputState(pause=True))                 # P schließt wieder
+    assert not sc.menu_open
+    sc.update(InputState(back=True))                  # Backspace öffnet auch
+    assert sc.menu_open
+    sc.update(InputState(confirm=True))               # RESUME
+    assert not sc.menu_open and ctrl.chosen is None and app.scene is None
+
+
+def test_menu_title_keeps_run_saved():
+    from orbitstrike.scenes.title import TitleScene
+
+    ctrl = MenuController(generate_map(1, 1, 0))
+    app, sc = open_menu(ctrl)
+    sc.menu.index = sc.MENU_ITEMS.index("TITLE")
+    sc.update(InputState(confirm=True))
+    assert isinstance(app.scene, TitleScene)
+    assert ctrl.saved == 1 and ctrl.abandoned == 0
+
+
+def test_menu_abandon_run():
+    ctrl = MenuController(generate_map(1, 1, 0))
+    app, sc = open_menu(ctrl)
+    sc.menu.index = sc.MENU_ITEMS.index("ABANDON RUN")
+    sc.update(InputState(confirm=True))
+    assert ctrl.abandoned == 1 and ctrl.chosen is None
+
+
+def test_map_enter_plays_map_music(monkeypatch):
+    played = []
+    monkeypatch.setattr(audio, "play_music", played.append)
+    sc = MapScene(FakeApp(), FakeController(generate_map(1, 1, 0)))
+    sc.enter()
+    assert played == ["map"]

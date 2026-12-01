@@ -103,7 +103,9 @@ class HangarScene(_StarScene):
         if start_run is None:
             self.say("RUN MODE NOT AVAILABLE YET")
             return
-        start_run(state)
+        from .confirm import start_or_confirm
+
+        start_or_confirm(self.app, self, lambda: start_run(state))
 
     def start(self) -> None:
         if self.locked:

@@ -602,3 +602,117 @@ def test_combat_scrap_booked_only_after_combat():
     assert ctrl.state.scrap == 0
     finish_combat(app, ctrl)
     assert ctrl.state.scrap >= 9 + 15
+
+
+# ---------------------------------------------------------------------- Nachbesserungen Welle 2
+
+
+def _broken_run() -> None:
+    state = new_run(7, "starblade", 0)
+    state.pending = {"node": "zzz", "kind": "event", "event": "gibt_es_nicht"}
+    save_run(state)
+
+
+def test_resume_of_broken_run_clears_it():
+    _broken_run()
+    app = FakeApp()
+    assert RunController.resume(app, app.meta) is None
+    assert load_run() is None
+
+
+def test_title_continue_with_broken_run_hides_continue():
+    from orbitstrike.app import App
+    from orbitstrike.scenes.title import TitleScene
+
+    class ContinueApp(FakeApp):
+        continue_run = App.continue_run
+
+    _broken_run()
+    app = ContinueApp()
+    title = TitleScene(app)
+    app.change(title)
+    assert "CONTINUE RUN" in title.items
+    app.step(frames=10)
+    title.menu.index = title.items.index("CONTINUE RUN")
+    app.step(InputState(confirm=True))
+    assert isinstance(app.scene, TitleScene) and "CONTINUE RUN" not in app.scene.items
+
+
+def test_abandon_in_combat_books_harvest_as_loss():
+    from orbitstrike.enemies import Drifter
+
+    app, ctrl = start()
+    ctrl.choose_node(first_choice(ctrl))
+    scene = app.scene
+    world = scene.world
+    world.add_enemy(Drifter(100, 40))
+    world.update(InputState())
+    world.kills = 4
+    world.director.finished = True          # selbst ein fertiges Gefecht zählt beim Abbruch als verloren
+    app.step(InputState(pause=True))
+    scene.pause_menu.index = scene.PAUSE_ITEMS.index("ABANDON RUN")
+    app.step(InputState(confirm=True))
+    s = ctrl.state
+    assert s.status == "lost" and isinstance(app.scene, RunSummaryScene)
+    assert s.counters["kills"] == 4 and s.counters.get("combats", 0) == 0
+    assert "drifter" in s.seen_enemies and "drifter" in ctrl.meta.seen_enemies
+
+
+def test_abandon_without_result_still_ends_run():
+    app, ctrl = start()
+    ctrl.abandon(None)
+    assert ctrl.state.status == "lost" and load_run() is None
+
+
+def test_run_package_has_no_audio_calls():
+    from pathlib import Path
+
+    import orbitstrike.run as run_pkg
+
+    root = Path(run_pkg.__file__).parent
+    for path in root.rglob("*.py"):
+        text = path.read_text(encoding="utf-8")
+        assert "import audio" not in text and "audio." not in text, path.name
+
+
+def test_title_daily_asks_before_overwriting_active_run():
+    from orbitstrike.scenes.confirm import ConfirmScene
+    from orbitstrike.scenes.title import TitleScene
+
+    started = []
+    app = FakeApp()
+    app.start_run = started.append
+    save_run(new_run(1, "starblade", 0))
+    title = TitleScene(app)
+    app.change(title)
+    app.step(frames=10)
+    title.menu.index = title.items.index("DAILY RUN")
+    app.step(InputState(confirm=True))
+    confirm = app.scene
+    assert isinstance(confirm, ConfirmScene) and not started
+    assert confirm.question == "OVERWRITE CURRENT RUN?"
+    app.step(frames=10)
+    confirm.menu.index = confirm.ITEMS.index("NO")
+    app.step(InputState(confirm=True))
+    assert app.scene is title and not started and load_run() is not None
+    app.step(frames=2)
+    title.menu.index = title.items.index("DAILY RUN")
+    app.step(InputState(confirm=True))
+    app.step(frames=10)
+    app.scene.menu.index = app.scene.ITEMS.index("YES")
+    app.step(InputState(confirm=True))
+    assert len(started) == 1 and started[0].daily
+
+
+def test_title_daily_without_active_run_starts_directly():
+    from orbitstrike.scenes.title import TitleScene
+
+    started = []
+    app = FakeApp()
+    app.start_run = started.append
+    title = TitleScene(app)
+    app.change(title)
+    app.step(frames=10)
+    title.menu.index = title.items.index("DAILY RUN")
+    app.step(InputState(confirm=True))
+    assert len(started) == 1

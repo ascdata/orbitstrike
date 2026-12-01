@@ -334,6 +334,8 @@ _sfx_on = True
 _music_vol = 1.0
 _sfx_vol = 1.0
 
+_music_slots: Optional[int] = None  # Musikplätze in Pyxel nach setup(); None: unbekannt, nicht prüfen
+
 _frame = 0
 _wanted: Optional[str] = None  # gewünschte Hintergrundmusik
 _playing: Optional[str] = None  # was gerade auf den Musikkanälen läuft (auch Jingle)
@@ -362,10 +364,11 @@ def reset() -> None:
 
 def setup() -> None:
     """Sounds und Musik in Pyxel registrieren. Wird einmal nach pyxel.init aufgerufen."""
-    global _ready, _backend, _base_gain
+    global _ready, _backend, _base_gain, _music_slots
     import pyxel
 
     _ensure_music_slots(pyxel)
+    _music_slots = len(pyxel.musics)
     for name, (idx, _, tracks) in _MUSIC_DEFS.items():
         if idx >= len(pyxel.musics):
             continue  # Pyxel ohne erweiterbare Musikliste: Stück bleibt stumm
@@ -431,7 +434,9 @@ def _start(name: str) -> None:
     global _playing
     idx, loop, _ = _MUSIC_DEFS[name]
     _stop_music_channels()
-    _call("playm", idx, loop)
+    # Pyxel ohne erweiterbare Musikliste: Stück wurde nicht registriert, still überspringen
+    if _music_slots is None or idx < _music_slots:
+        _call("playm", idx, loop)
     _playing = name
 
 

@@ -3,7 +3,8 @@
 Preise kommen nur aus shop.shop_price(state, shop, i): der Bedrohungsfaktor steckt schon in
 offer.price, shop_mult (SCRAP-Synergie) rechnet shop_price dazu. Gekauft wird über shop.buy,
 das unbezahlbare Käufe ablehnt. Controller-Protokoll: controller.state, controller.meta,
-controller.shop_done().
+controller.shop_done(); optional controller.save_shop(shop) nach jedem Kauf und Reroll (damit
+ein Neustart mitten im Shop nichts verliert) und controller.reroll_rng(shop) als Zufallsquelle.
 """
 from __future__ import annotations
 
@@ -48,6 +49,9 @@ class ShopScene(RewardScene):
         self.pay_hp = False
         self.unlocked = unlocked_for(controller)
 
+    def enter(self) -> None:
+        audio.play_music("shop")
+
     # ------------------------------------------------------------------ Abfragen
 
     def can_pay_hp(self) -> bool:
@@ -76,8 +80,17 @@ class ShopScene(RewardScene):
         return self.state.scrap >= self.reroll_cost() and S.can_reroll(self.state, self.unlocked)
 
     def reroll_rng(self) -> random.Random:
+        """Zufall für den nächsten Reroll vom Controller; eigener Schlüssel nur ohne Controller-Methode."""
+        source = getattr(self.controller, "reroll_rng", None)
+        if source is not None:
+            return source(self.shop)
         s = self.state
         return rng_for(s.seed, "shop_reroll", s.sector, s.position, self.shop.rerolls)
+
+    def _save(self) -> None:
+        save = getattr(self.controller, "save_shop", None)
+        if save is not None:
+            save(self.shop)
 
     # ------------------------------------------------------------------ Layout
 
@@ -136,6 +149,7 @@ class ShopScene(RewardScene):
             return
         if S.reroll(self.state, self.shop, self.reroll_rng(), self.unlocked):
             audio.play_sfx("buy")
+            self._save()
             self.layout()
 
     def _buy(self, i: int) -> None:
@@ -145,6 +159,7 @@ class ShopScene(RewardScene):
             return
         if S.buy(self.state, self.shop, i, pay_hp=self.pay_hp):
             audio.play_sfx("buy")
+            self._save()
         else:
             self.say("NOT AVAILABLE")
 

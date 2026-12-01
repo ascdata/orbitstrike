@@ -106,9 +106,11 @@ class TitleScene(_StarScene):
 
         from ..run.daily import new_daily_run
 
+        from .confirm import start_or_confirm
+
         start_run = getattr(self.app, "start_run", None)
         if start_run is not None:
-            start_run(new_daily_run(datetime.date.today()))
+            start_or_confirm(self.app, self, lambda: start_run(new_daily_run(datetime.date.today())))
 
     def draw(self) -> None:  # pragma: no cover
         self.draw_back()

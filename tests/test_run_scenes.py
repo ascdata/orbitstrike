@@ -280,6 +280,66 @@ def test_shop_pay_with_hp_only_with_blood_contract():
     assert shop.sold[i] and ctrl.state.hp == 20 - cost and ctrl.state.scrap == 0
 
 
+class SavingController(FakeController):
+    """Mit den optionalen Controller-Methoden save_shop, reroll_rng und event_rng."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.saved = []
+        self.rng_calls = []
+
+    def save_shop(self, shop) -> None:
+        self.saved.append((list(shop.sold), shop.rerolls, self.state.scrap))
+
+    def reroll_rng(self, shop):
+        self.rng_calls.append(("reroll", shop.rerolls))
+        return random.Random(99)
+
+    def event_rng(self, event):
+        self.rng_calls.append(("event", event.id))
+        return random.Random(5)
+
+
+def test_shop_saves_after_buy_and_reroll_only_on_success():
+    ctrl = SavingController()
+    ctrl.state.scrap = 500
+    shop = make_shop(ctrl.state)
+    sc = start(ShopScene, ctrl, shop)
+    click_at(sc, sc.offer_rect(0))
+    assert len(ctrl.saved) == 1 and ctrl.saved[0][0][0] is True
+    click_at(sc, sc.offer_rect(0))                 # schon verkauft: kein Speichern
+    assert len(ctrl.saved) == 1
+    click_at(sc, sc.button_rect("reroll"))
+    assert len(ctrl.saved) == 2 and ctrl.saved[1][1] == 1
+    assert ctrl.rng_calls == [("reroll", 0)]        # Zufall kommt vom Controller
+
+
+def test_shop_without_save_shop_still_works():
+    ctrl = FakeController()
+    ctrl.state.scrap = 500
+    shop = make_shop(ctrl.state)
+    sc = start(ShopScene, ctrl, shop)
+    click_at(sc, sc.offer_rect(0))
+    click_at(sc, sc.button_rect("reroll"))
+    assert shop.sold.count(True) <= 1 and shop.rerolls == 1
+
+
+def test_shop_enter_plays_shop_music(monkeypatch):
+    played = []
+    monkeypatch.setattr(audio, "play_music", played.append)
+    ctrl = FakeController()
+    start(ShopScene, ctrl, make_shop(ctrl.state))
+    assert played == ["shop"]
+
+
+def test_event_rng_comes_from_controller():
+    ctrl = SavingController()
+    sc = start(EventScene, ctrl, event_by_id("derelict_freighter"))
+    sc.rng()
+    sc.rng()
+    assert ctrl.rng_calls == [("event", "derelict_freighter")]
+
+
 # ---------------------------------------------------------------------- Ereignis
 
 

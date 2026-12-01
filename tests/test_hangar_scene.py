@@ -180,3 +180,35 @@ def test_escape_on_seed_row_leaves_hangar():
             app.step(InputState(text=typed))
         app.step(InputState(back=True, pause=True))  # ESC meldet back und pause
         assert app.scene is target
+
+
+def test_start_asks_before_overwriting_active_run():
+    from orbitstrike.run.ships import new_run
+    from orbitstrike.run.state import save_run
+    from orbitstrike.scenes.confirm import ConfirmScene
+
+    save_run(new_run(1, "starblade", 0))
+    app, scene = hangar()
+    goto(app, scene, "start")
+    app.step(InputState(confirm=True))
+    assert isinstance(app.scene, ConfirmScene) and not app.started
+    assert app.scene.question == "OVERWRITE CURRENT RUN?"
+    app.step(frames=10)
+    app.step(InputState(back=True, pause=True))      # ESC heißt NO
+    assert app.scene is scene and not app.started
+    app.step(frames=2)
+    goto(app, scene, "daily")
+    app.step(InputState(confirm=True))
+    confirm = app.scene
+    assert isinstance(confirm, ConfirmScene)
+    app.step(frames=10)
+    confirm.menu.index = confirm.ITEMS.index("YES")
+    app.step(InputState(confirm=True))
+    assert len(app.started) == 1 and app.started[0].daily
+
+
+def test_start_without_saved_run_does_not_ask():
+    app, scene = hangar()
+    goto(app, scene, "start")
+    app.step(InputState(confirm=True))
+    assert len(app.started) == 1

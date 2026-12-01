@@ -20,10 +20,13 @@ fehlen sie oder ist auto gesetzt, wählt der Controller selbst (Draft: Angebot 0
 Ereignis: letzte verfügbare Wahl, Dock: reparieren). Die Szenen wenden die Wahl selbst an
 (apply_offer, skip_draft, buy, reroll, resolve_choice, apply_dock); draft_done, shop_done,
 event_done und dock_done sind reine Abschlussmeldungen, der Controller bucht nichts nach.
-Die Szenen speichern nicht; Persistenz macht allein der Controller.
+Persistenz macht allein der Controller; der Shop meldet Kauf und Reroll über save_shop(shop).
+Zufall für Shop-Reroll und Ereignis liefert nur der Controller (reroll_rng, event_rng).
+Musik wählen die Szenen selbst (MapScene, ShopScene); unter run/ wird nie Audio angesprochen.
 """
 from __future__ import annotations
 
+import dataclasses
 import importlib
 import random
 from typing import TYPE_CHECKING, Any, Dict, List, Optional
@@ -38,7 +41,6 @@ from .encounters import Encounter, generate_encounter
 from .events import EventDef, EventOutcome, pick_event, resolve_choice
 from .mapgen import SectorMap, generate_map
 from .persist import get_event, offer_from_dict, offer_to_dict, shop_from_dict, shop_to_dict
-from .. import audio
 from .rewards import SOURCES, Offer, apply_offer, roll_draft, skip_draft
 from .rng import rng_for
 from .shop import Shop, generate_shop
@@ -121,17 +123,25 @@ class RunController:
         """Gespeicherten Run laden und die passende Szene öffnen. None, wenn es keinen brauchbaren Run gibt."""
         state = load_run(known_modules=set(M.ALL_MODULE_IDS))
         if state is None or state.status != "active":
+            cls._discard_unusable()
             return None
         try:
             ctrl = cls(app, state, meta, auto=auto)
             ctrl._check_pending()
         except BROKEN:
+            cls._discard_unusable()
             return None
         if scene_overrides:
             ctrl.scene_overrides = dict(scene_overrides)
         if start:
             ctrl.resume_scene()
         return ctrl
+
+    @staticmethod
+    def _discard_unusable() -> None:
+        """Unbrauchbaren Spielstand verwerfen, damit der Titel CONTINUE RUN nicht mehr anbietet."""
+        if load_run() is not None:
+            clear_run()
 
     def begin(self) -> None:
         """Neuen Run starten: speichern und zur Karte."""
@@ -158,7 +168,6 @@ class RunController:
     def next_scene_after_node(self) -> Any:
         from ..scenes.map import MapScene
 
-        audio.play_music("map")
         return MapScene(self.app, self)
 
     def resume_scene(self) -> None:
@@ -321,18 +330,17 @@ class RunController:
     def _open_shop(self, shop: Shop) -> None:
         cls = self._scene("shop")
         if cls is not None:
-            audio.play_music("shop")
             self.app.change(cls(self.app, self, shop))
             return
         self.shop_done()
 
     def reroll_rng(self, shop: Shop) -> random.Random:
-        """Zufall für den nächsten Reroll, fest je Knoten und Reroll-Nummer (gleicher Schlüssel wie ShopScene)."""
+        """Zufall für den nächsten Reroll, fest je Knoten und Reroll-Nummer. Einzige Quelle für ShopScene."""
         s = self.state
         return rng_for(s.seed, "shop_reroll", s.sector, s.position, shop.rerolls)
 
     def save_shop(self, shop: Shop) -> None:
-        """Optional nach Kauf oder Reroll: Shop und RunState gemeinsam speichern."""
+        """Nach Kauf oder Reroll (ShopScene): Shop und RunState gemeinsam speichern."""
         p = self.state.pending
         if p is not None and p.get("kind") == "shop":
             p["shop"] = shop_to_dict(shop)
@@ -346,7 +354,7 @@ class RunController:
     # ------------------------------------------------------------------ Ereignis
 
     def event_rng(self, event: EventDef) -> random.Random:
-        """Zufall für die Auflösung der Wahl, fest je Knoten (gleicher Schlüssel wie EventScene)."""
+        """Zufall für die Auflösung der Wahl, fest je Knoten und Ereignis. Einzige Quelle für EventScene."""
         s = self.state
         return rng_for(s.seed, "event", s.sector, s.position, event.id)
 
@@ -416,9 +424,16 @@ class RunController:
         s.map_data = None
         self.map = self._load_map()
 
-    def abandon(self) -> None:
-        if self.state.status == "active":
-            self._end_run("lost")
+    def abandon(self, result: Optional[CombatResult] = None) -> None:
+        """Run aufgeben. Mit result (harvest des laufenden Gefechts) werden Zähler und gesehene
+        Gegner gebucht wie bei einer Niederlage, auch wenn das Gefecht schon gewonnen schien."""
+        s = self.state
+        if s.status != "active":
+            return
+        p = s.pending
+        if result is not None and p is not None and p.get("kind") == "combat":
+            apply_result(s, dataclasses.replace(result, won=False))
+        self._end_run("lost")
 
     def _end_run(self, status: str) -> None:
         from ..bosses import BOSS_IDS
