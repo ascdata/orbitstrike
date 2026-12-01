@@ -111,17 +111,8 @@ def run_effect(module_ids: Iterable[str], key: str, default: float) -> float:
     return max([default] + values)
 
 
-# ---------------------------------------------------------------------- Beispielmodule
-# Task 6 verschiebt diese beiden nach run/modules/heat.py und kinetic.py.
+# ---------------------------------------------------------------------- Module registrieren
+# Alle Module (run/modules/) registrieren sich beim Import. Steht am Dateiende, weil die
+# Teilmodule register, ItemDef und Module aus dieser Datei brauchen.
 
-
-class HeatSink(StatModule):
-    mods = (("heat_gen", "mul", 0.8),)
-
-
-class TungstenTips(StatModule):
-    mods = (("pierce", "add", 1),)
-
-
-register(ItemDef("heat_sink", "HEAT SINK", "HEAT BUILDUP -20%", "common", ("heat",), HeatSink))
-register(ItemDef("tungsten_tips", "TUNGSTEN TIPS", "+1 PIERCE", "common", ("kinetic",), TungstenTips))
+from . import modules as _modules  # noqa: E402,F401
