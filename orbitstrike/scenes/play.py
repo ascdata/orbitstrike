@@ -53,6 +53,8 @@ class PlayScene(Scene):
         settings = getattr(app, "settings", None) or st.Settings()
         st.apply_to_world(settings, self.world)
         self.hud = HudState()
+        # Optionale Saft-Schicht (juice.JuiceLayer): Schadenszahlen, Banner. Arcade bleibt ohne
+        self.juice = None
         self.paused = False
         self.pause_menu = Menu(self.PAUSE_ITEMS, 170, spacing=18, width=180)
         self.over_timer = 0
@@ -127,6 +129,8 @@ class PlayScene(Scene):
             d = w.director
             w.emit("stage_start", stage=getattr(d, "stage", 1), title=getattr(d, "stage_title", ""))
         self.hud.update(w)
+        if self.juice is not None:
+            self.juice.update(w)
         audio.handle_events(w.events)
         for name, _ in w.events:
             if name == "boss_spawn":
@@ -137,6 +141,8 @@ class PlayScene(Scene):
     def draw(self) -> None:  # pragma: no cover
         pyxel.cls(C.BLACK)
         self.world.draw()
+        if self.juice is not None:
+            self.juice.draw()
         if self.demo:
             draw_hud(self.world, self.hud, self.app.highscores.best)
             pyxel.rect(0, C.HEIGHT / 2 - 16, C.WIDTH, 30, C.BLACK)

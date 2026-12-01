@@ -1,4 +1,4 @@
-"""Anzeige während des Spiels: HUD, Banner (Stage-Intro, Warning, Stage Clear) und große Schrift.
+"""Anzeige während des Spiels: HUD, Banner (Stage-Intro, Warning, Stage Clear, Synergie) und große Schrift.
 
 HudState enthält nur Logik (headless testbar), alle draw-Funktionen nutzen Pyxel.
 """
@@ -312,3 +312,16 @@ def draw_banner(b: Optional[Banner], frame: int) -> None:  # pragma: no cover (G
     elif b.kind == "phase":
         if (b.t // 4) % 2 == 0:
             big_text_center(40, b.title, C.ORANGE, 2)
+    elif b.kind == "synergy":
+        # Schmales Band oberhalb der Stage-Banner, fährt von links ein und nach rechts aus
+        off = b.slide(10) * C.WIDTH
+        cy = 70
+        pyxel.dither(0.6)
+        pyxel.rect(off, cy - 6, C.WIDTH, 34, C.PURPLE)
+        pyxel.dither(1.0)
+        pyxel.line(off, cy - 6, off + C.WIDTH, cy - 6, C.PINK)
+        pyxel.line(off, cy + 27, off + C.WIDTH, cy + 27, C.PINK)
+        col = (C.CYAN, C.WHITE, C.LIGHT_BLUE, C.WHITE)[(b.t // 3) % 4] if b.t < 30 else C.CYAN
+        big_text_center(cy, b.title, col, 3, x=C.WIDTH / 2 + off)
+        if b.sub:
+            gfx.text_center(cy + 20, b.sub, C.YELLOW, x=C.WIDTH / 2 + off)

@@ -43,6 +43,14 @@ def test_invalid_values_fall_back_individually(home):
     assert s.difficulty == "normal"
 
 
+def test_damage_numbers_default_on_and_roundtrip(home):
+    assert st.Settings().damage_numbers is True
+    st.save(st.Settings(damage_numbers=False))
+    assert st.load().damage_numbers is False
+    (home / st.FILENAME).write_text('{"damage_numbers": "aus"}', encoding="utf-8")
+    assert st.load().damage_numbers is True
+
+
 def test_cycle_difficulty_wraps():
     s = st.Settings()
     s.cycle_difficulty()
