@@ -17,11 +17,16 @@ if TYPE_CHECKING:  # pragma: no cover
 
 
 class TitleScene(_StarScene):
-    ITEMS = ("START", "HIGHSCORES", "SETTINGS", "HOW TO PLAY", "QUIT")
+    # CONTINUE RUN erscheint nur, wenn ein gespeicherter Run existiert
+    ITEMS = ("NEW RUN", "CONTINUE RUN", "DAILY RUN", "ARCADE", "HIGHSCORES", "SETTINGS", "HOW TO PLAY", "QUIT")
 
     def __init__(self, app: "App") -> None:
         super().__init__(app)
-        self.menu = Menu(self.ITEMS, 200)
+        from ..run.state import load_run
+
+        has_run = load_run() is not None
+        self.items = [i for i in self.ITEMS if i != "CONTINUE RUN" or has_run]
+        self.menu = Menu(self.items, 178, spacing=14)
         self.idle = 0
         self._mouse: Tuple[Optional[float], Optional[float]] = (None, None)
         self._music = False
@@ -47,18 +52,28 @@ class TitleScene(_StarScene):
         if self.frame < 8:
             return
         if inp.back:
-            self.menu.index = len(self.ITEMS) - 1
+            self.menu.index = len(self.items) - 1
             return
         action = self.menu.update(inp)
         if action is None or action[0] != "select":
             return
-        choice = self.ITEMS[action[1]]
+        choice = self.items[action[1]]
         from .help import HelpScene
         from .highscore import HighscoreScene
         from .play import PlayScene
         from .settings_scene import SettingsScene
 
-        if choice == "START":
+        if choice == "NEW RUN":
+            from .hangar import HangarScene
+
+            self.app.change(HangarScene(self.app, meta=getattr(self.app, "meta", None), back_to=self))
+        elif choice == "CONTINUE RUN":
+            continue_run = getattr(self.app, "continue_run", None)
+            if continue_run is None or not continue_run():
+                self.app.change(TitleScene(self.app))   # Run unbrauchbar: Menü ohne CONTINUE neu aufbauen
+        elif choice == "DAILY RUN":
+            self._start_daily()
+        elif choice == "ARCADE":
             self.app.change(PlayScene(self.app))
         elif choice == "HIGHSCORES":
             self.app.change(HighscoreScene(self.app, back_to=self))
@@ -69,16 +84,25 @@ class TitleScene(_StarScene):
         elif choice == "QUIT":
             self.app.quit()
 
+    def _start_daily(self) -> None:
+        import datetime
+
+        from ..run.daily import new_daily_run
+
+        start_run = getattr(self.app, "start_run", None)
+        if start_run is not None:
+            start_run(new_daily_run(datetime.date.today()))
+
     def draw(self) -> None:  # pragma: no cover
         self.draw_back()
         draw_logo(self.frame)
         # Schiff fliegt unter dem Logo hin und her
         sx = C.WIDTH / 2 - 8 + math.sin(self.frame / 30) * 120
-        gfx.draw_ship(sx, 160, C.YELLOW, tilt=math.cos(self.frame / 30), flame=(self.frame // 3) % 2)
+        gfx.draw_ship(sx, 150, C.YELLOW, tilt=math.cos(self.frame / 30), flame=(self.frame // 3) % 2)
         self.menu.draw()
         best = self.app.highscores.best
         if best:
-            gfx.text_center(296, f"HIGH SCORE {best:07d}", C.YELLOW)
+            gfx.text_center(300, f"HIGH SCORE {best:07d}", C.YELLOW)
         if (self.frame // 20) % 3:
-            gfx.text_center(312, "ARROWS / MOUSE / GAMEPAD   ENTER OR CLICK TO SELECT", C.GRAY)
+            gfx.text_center(314, "ARROWS / MOUSE / GAMEPAD   ENTER OR CLICK TO SELECT", C.GRAY)
         pyxel.text(4, C.HEIGHT - 10, "V" + _version(), C.DARK_BLUE)
