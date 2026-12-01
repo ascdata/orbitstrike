@@ -485,3 +485,12 @@ def test_run_hud_synergies_from_world_flags():
     assert run_hud.active_synergies(world) == []
     world.flags["synergies"] = ["heat", "volt"]
     assert run_hud.active_synergies(world) == ["heat", "volt"]
+
+
+def test_buttons_have_rects_before_first_update():
+    # App.update wechselt die Szene, danach zeichnet Pyxel sie vor ihrem ersten update
+    draft = DraftScene(FakeApp(), FakeController(), draft_offers())
+    assert draft.hot_rect("skip") == draft.skip_rect()
+    state = RunState(seed=7, ship_id="starblade", position="r1c0", scrap=100)
+    shop = ShopScene(FakeApp(), FakeController(state), make_shop(state))
+    assert shop.button_rect("leave")[2] > 0

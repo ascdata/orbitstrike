@@ -110,7 +110,7 @@ class ShopScene(RewardScene):
         return result
 
     def button_rect(self, key: str) -> Rect:
-        return self.hot.rect(key)
+        return self.hot_rect(key)
 
     def layout(self) -> None:
         items: List[Tuple[Any, Rect]] = [(i, self.offer_rect(i)) for i in range(len(self.shop.offers))]

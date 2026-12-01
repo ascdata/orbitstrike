@@ -241,6 +241,13 @@ class RewardScene(_StarScene):
         key = self.hot.update(inp)
         self.handle(key, inp)
 
+    def hot_rect(self, key: Any) -> Rect:
+        """Fläche zu key. Fehlt sie (erster Frame vor update, oder der Zustand hat sich
+        seit dem letzten layout geändert), wird das Layout neu gesetzt."""
+        if key not in self.hot.keys():
+            self.layout()
+        return self.hot.rect(key)
+
     def layout(self) -> None:
         """Hotspots für den aktuellen Zustand setzen."""
 
@@ -268,7 +275,7 @@ class RewardScene(_StarScene):
 
     def draw_button(self, key: Any, text: str, enabled: bool = True,
                     color: int = C.WHITE) -> None:  # pragma: no cover (Grafik)
-        x, y, w, h = self.hot.rect(key)
+        x, y, w, h = self.hot_rect(key)
         sel = self.hot.current() == key and not self.done
         pyxel.rect(x, y, w, h, C.NAVY if sel else C.BLACK)
         pyxel.rectb(x, y, w, h, (C.YELLOW if enabled else C.GRAY) if sel else C.DARK_BLUE)
