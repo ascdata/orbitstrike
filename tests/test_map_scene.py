@@ -1,0 +1,111 @@
+"""Kartenszene headless: Auswahl per Tasten, Maus und Weitergabe an den Controller."""
+from __future__ import annotations
+
+import pytest
+
+from orbitstrike import audio
+from orbitstrike.input import InputState
+from orbitstrike.run.mapgen import generate_map
+from orbitstrike.run.state import RunState
+from orbitstrike.scenes.map import MapScene
+
+
+class FakeApp:
+    def __init__(self) -> None:
+        self.scene = None
+
+    def change(self, scene) -> None:
+        self.scene = scene
+
+
+class FakeController:
+    def __init__(self, sector_map) -> None:
+        self.map = sector_map
+        self.state = RunState(seed=1, ship_id="starblade")
+        self.chosen = None
+        self.calls = 0
+
+    def choose_node(self, node_id: str) -> None:
+        self.chosen = node_id
+        self.calls += 1
+
+
+@pytest.fixture(autouse=True)
+def quiet_audio(monkeypatch, tmp_path):
+    for name in ("play_music", "stop_music", "handle_events"):
+        monkeypatch.setattr(audio, name, lambda *a, **k: None)
+    monkeypatch.setenv("ORBITSTRIKE_HOME", str(tmp_path))
+
+
+def test_map_scene_selects_with_keys():
+    ctrl = FakeController(generate_map(1, 1, 0))
+    sc = MapScene(FakeApp(), ctrl)
+    sc.update(InputState(right=True))
+    sc.update(InputState(confirm=True))
+    assert ctrl.chosen in [n.id for n in ctrl.map.starts()]
+
+
+def test_left_right_cycle_through_choices():
+    ctrl = FakeController(generate_map(1, 1, 0))
+    sc = MapScene(FakeApp(), ctrl)
+    starts = [n.id for n in ctrl.map.starts()]
+    sc.update(InputState())
+    assert sc.selected().id == starts[0]
+    sc.update(InputState(right=True))
+    assert sc.selected().id == starts[1]
+    sc.update(InputState(left=True))
+    sc.update(InputState(left=True))
+    assert sc.selected().id == starts[-1]
+    sc.update(InputState(confirm=True))
+    assert ctrl.chosen == starts[-1] and ctrl.calls == 1
+
+
+def test_choices_follow_position():
+    m = generate_map(4, 2, 0)
+    ctrl = FakeController(m)
+    first = m.starts()[0]
+    ctrl.state.position = first.id
+    ctrl.state.visited = [first.id]
+    sc = MapScene(FakeApp(), ctrl)
+    sc.update(InputState(confirm=True))
+    assert ctrl.chosen in first.next
+
+
+def test_mouse_hover_and_click():
+    ctrl = FakeController(generate_map(2, 1, 0))
+    sc = MapScene(FakeApp(), ctrl)
+    target = ctrl.map.starts()[-1]
+    x, y = sc.node_pos(target)
+    sc.update(InputState(mouse_x=x, mouse_y=y))
+    assert sc.selected().id == target.id
+    assert ctrl.chosen is None
+    sc.update(InputState(mouse_x=x, mouse_y=y, click=True, confirm=True))
+    assert ctrl.chosen == target.id
+
+
+def test_click_into_empty_space_does_nothing():
+    ctrl = FakeController(generate_map(2, 1, 0))
+    sc = MapScene(FakeApp(), ctrl)
+    sc.update(InputState(mouse_x=2, mouse_y=2, click=True, confirm=True))
+    assert ctrl.chosen is None
+
+
+def test_hover_on_non_choice_shows_tooltip_but_cannot_choose():
+    m = generate_map(2, 1, 0)
+    ctrl = FakeController(m)
+    sc = MapScene(FakeApp(), ctrl)
+    x, y = sc.node_pos(m.nodes["boss"])
+    sc.update(InputState(mouse_x=x, mouse_y=y))
+    assert sc.tooltip_node().id == "boss"
+    sc.update(InputState(mouse_x=x, mouse_y=y, click=True, confirm=True))
+    assert ctrl.chosen is None
+
+
+def test_no_choices_is_harmless():
+    m = generate_map(2, 1, 0)
+    ctrl = FakeController(m)
+    ctrl.state.position = "boss"
+    sc = MapScene(FakeApp(), ctrl)
+    sc.update(InputState(right=True))
+    sc.update(InputState(confirm=True))
+    assert ctrl.chosen is None and sc.selected() is None
