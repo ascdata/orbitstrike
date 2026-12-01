@@ -61,3 +61,39 @@ Prüfstand: 261 Tests grün, ruff sauber, Rauchtest `smoke ok`.
 3. Push nach GitHub ist noch nicht entschieden: eigener Branch für einen Pull Request oder direkt nach `main`.
 4. GitHub Pages für den Web-Build in den Repo-Einstellungen aktivieren (Quelle "GitHub Actions").
 5. Aufräumen: Unter `.claude/worktrees/` liegen zwei verwaiste Agent-Worktrees, einer davon gesperrt. Beide sind gemergt und können weg.
+
+## 2026-12-01
+
+### Erledigt
+
+1. Welle 1 freigegeben und gestartet: fünf Opus-Agents parallel, je ein Worktree, Basis 4a2ea8f.
+2. Briefings je Task, globale Regeln und Ledger liegen im git-ignorierten Ordner `.superpowers/sdd/2026-11-30-roguelike/`:
+   - `task-N-brief.md` (Auszug aus dem Plan)
+   - `global-constraints.md` (Plan-Regeln plus Hinweise aus Welle 0, stumm testen, Git-Sperren)
+   - `progress.md` (Ledger)
+   - Berichte erwartet unter `task-N-report.md`
+
+### Stand bei Feierabend
+
+Die Agents liefen noch, bisher ohne Commit und ohne Bericht. Zuordnung der Worktrees unter `.claude/worktrees/`:
+
+1. Task 5 (Sternenkarte): `agent-ac4d31a0242b9138e`
+2. Task 6 (Module, Synergien): `agent-aeaa1249fc408b0d7`
+3. Task 7 (Gefechte, Elites, Mutatoren): `agent-a7e49da344cb66c1b`
+4. Task 8 (Draft, Shop, Dock, Ereignisse): `agent-aac691dfd2f6327c3`
+5. Task 9 (Schiffe, Meta, Hangar): `agent-afb96a0b85ac4cdea`
+
+### Nächste Schritte
+
+1. Je Worktree prüfen: Commits auf dem Branch `worktree-agent-…` seit 4a2ea8f, Bericht `task-N-report.md`, uncommittete Änderungen (`git -C <worktree> status`).
+2. Unvollständige Tasks neu anstoßen: Agent auf denselben Brief und Worktree setzen, vorhandenen Stand weiterführen statt neu beginnen.
+3. Je Task ein frischer Reviewer (Brief, Bericht, Diff gegen 4a2ea8f).
+4. Branches in `roguelike` mergen, volle Testsuite, ruff, Rauchtest (stumm), dann Gesamtreview der Welle.
+5. Danach Welle 2 (Tasks 10 bis 12) erst auf Freigabe.
+
+### Offen (unverändert)
+
+1. Arcade-Ausbau anspielen (Balance, Lautstärke, Melodien).
+2. Push nach GitHub nicht entschieden.
+3. GitHub Pages aktivieren.
+4. Verwaiste Worktrees aus Welle 0 (`agent-a292e41f855c8fc74`, `agent-ac94f227fbfeebc9a`) aufräumen.
