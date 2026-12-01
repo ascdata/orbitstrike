@@ -97,3 +97,45 @@ Die Agents liefen noch, bisher ohne Commit und ohne Bericht. Zuordnung der Workt
 2. Push nach GitHub nicht entschieden.
 3. GitHub Pages aktivieren.
 4. Verwaiste Worktrees aus Welle 0 (`agent-a292e41f855c8fc74`, `agent-ac94f227fbfeebc9a`) aufräumen.
+
+## 2026-12-01 (Fortsetzung)
+
+### Erledigt
+
+1. Welle 1 abgeschlossen. Die Agents der ersten Session waren ohne Commit abgebrochen; neue Agents haben den vorhandenen Stand je Worktree weitergeführt.
+2. Je Task ein Review, Funde nachgebessert, alles in `roguelike` gemergt:
+   - Task 5 Sternenkarte (bis 18294e5)
+   - Task 6 Module und Synergien (bis 1dd4257)
+   - Task 7 Gefechte, Elites, Mutatoren (bis 5409e03)
+   - Task 8 Draft, Shop, Dock, Ereignisse (bis 7a2aebc)
+   - Task 9 Schiffe, Meta, Hangar (bis a7825ee)
+3. Wichtige Korrekturen aus den Reviews:
+   - Encounter-Director multipliziert die Bedrohung, statt sie zu überschreiben.
+   - Ereignis-Wahlen mit HP-Preis nur verfügbar, wenn danach mindestens 1 HP bleibt.
+   - EMERGENCY FIELD rettet vor PHOENIX CORE, unabhängig von der Reihenfolge.
+   - FROST WAKE hinterlässt nach der Bombe 3 s ein Frostfeld; SINGULARITY zieht nun wirklich an.
+   - Hangar: WASD und ESC funktionieren auf der Seed-Zeile.
+4. Neue Regel: Pyxel nie sichtbar starten, immer `SDL_VIDEODRIVER=offscreen` (Screenshots gehen trotzdem). `tools/smoke.py` setzt das selbst (655e971).
+5. Modulliste der Meta-Progression per Test gegen die echte Registry abgeglichen (bc16de9).
+6. Gesamtreview der Welle: APPROVED mit Auflagen für Welle 2.
+7. Alle Agent-Worktrees und ihre Branches aufgeräumt.
+
+Prüfstand: 506 Tests grün, ruff sauber, Rauchtest offscreen `smoke ok`.
+
+### Auflagen für Welle 2 (aus dem Gesamtreview)
+
+Vollständige Übergabeliste in `.superpowers/sdd/2026-11-30-roguelike/wave-1-review.md` (git-ignoriert). Vor dem Start in Plan und Briefings festlegen:
+
+1. Bedrohung nur an einer Stelle: `encounters.py` setzt mehr Elites und die Boss-Zusatzphase schon selbst. `threat.extra_elite_chance` und `threat.boss_hp_mult` nicht zusätzlich verdrahten (sonst Boss-HP x1.69), sondern entfernen oder als einzige Quelle nutzen.
+2. Pflichtreihenfolge in `combat.build_world`: Spielerwerte und `phoenix_used_before` vor `apply_loadout` setzen; Bedrohung nur einmal (World oder Director-Konstruktor); Mutator nicht durch späteres Setzen des Kugeltempos überschreiben.
+3. `run/state.py` in den Dateibesitz von Task 10: Felder für gesehene Ereignisse, Gegner, Bosse und Tagesrun-Score; `CombatResult` liefert Boss-Zahl.
+4. Serialisierung: `Offer` (stat als Tupel), Rückweg für `Shop`, `get_event(id)`.
+5. Resume: Draft und Shop beim Fortsetzen nicht neu würfeln (Pity), Shop-Zufall je Reroll festlegen.
+6. Nur eine `MetaProgress`-Instanz (Hangar und `app.meta`), sonst überschreibt der Run Käufe aus dem Hangar.
+
+### Offen
+
+1. Welle 2 (Tasks 10 bis 12) erst auf Freigabe; vorher Briefings mit den Auflagen oben bauen.
+2. Arcade-Ausbau anspielen (Balance, Lautstärke, Melodien).
+3. Push nach GitHub nicht entschieden.
+4. GitHub Pages aktivieren.
