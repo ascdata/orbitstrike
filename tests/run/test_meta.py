@@ -8,8 +8,8 @@ from orbitstrike.run import meta as M
 from orbitstrike.run.ships import SHIPS
 from orbitstrike.run.state import RunState
 
-# Kanonische Modulliste mit Tag aus der Spec (None = ohne Tag). Nach dem Merge von Task 6
-# wird der Querschnittstest gegen die echte Registry (ALL_MODULE_IDS) scharf geschaltet.
+# Kanonische Modulliste mit Tag aus der Spec (None = ohne Tag). Der Abgleich mit der echten
+# Registry steht in test_module_lists_match_real_registry.
 SPEC_MODULE_TAGS = {
     "thermal_core": "heat", "heat_sink": "heat", "coolant_loop": "heat", "overclock": "heat",
     "vent_nova": "heat", "ember_rounds": "heat",
@@ -200,3 +200,13 @@ def test_negative_numbers_are_clamped():
     storage.save_json(M.META_FILE, {"stardust": -50, "runs": -1, "max_threat": {"starblade": -2}})
     meta = M.load_meta()
     assert meta.stardust == 0 and meta.runs == 0 and meta.max_threat == {"starblade": 0}
+
+
+def test_module_lists_match_real_registry():
+    # Querschnitt nach dem Merge von Task 6: Meta-Liste, Spec-Tabelle und Registry stimmen überein
+    from orbitstrike.run.items import get_item
+    from orbitstrike.run.modules import ALL_MODULE_IDS as REGISTRY_IDS
+
+    assert set(M.ALL_MODULE_IDS) == set(REGISTRY_IDS)
+    for mid, tag in SPEC_MODULE_TAGS.items():
+        assert get_item(mid).tags == ((tag,) if tag else ())
