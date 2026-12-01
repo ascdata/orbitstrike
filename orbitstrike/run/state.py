@@ -14,7 +14,7 @@ from .. import storage
 
 RUN_FILE = "run.json"
 
-COUNTER_KEYS = ("kills", "elites", "bosses", "combats", "frames", "scrap_earned")
+COUNTER_KEYS = ("kills", "elites", "bosses", "combats", "frames", "scrap_earned", "nodes")
 STATUSES = ("active", "won", "lost")
 
 
@@ -47,6 +47,9 @@ class RunState:
     pending: Optional[dict] = None        # betretener, nicht abgeschlossener Knoten {"node": id, "kind": str}
     counters: Dict[str, int] = field(default_factory=_default_counters)
     status: str = "active"
+    seen_events: List[str] = field(default_factory=list)    # schon gezeigte Ereignisse (pick_event)
+    seen_enemies: List[str] = field(default_factory=list)   # Gegner-IDs aus ENEMY_COST, für den Kodex
+    seen_bosses: List[str] = field(default_factory=list)    # Boss-IDs aus BOSS_IDS, für den Kodex
 
     def __post_init__(self) -> None:
         # Zähler immer vollständig, auch wenn nur einzelne übergeben wurden
@@ -140,6 +143,9 @@ _CHECKS: Dict[str, Callable[[Any], bool]] = {
     "pending": _opt(lambda v: isinstance(v, dict)),
     "counters": _dict_of(_is_int),
     "status": _is_str,
+    "seen_events": _list_of(_is_str),
+    "seen_enemies": _list_of(_is_str),
+    "seen_bosses": _list_of(_is_str),
 }
 
 

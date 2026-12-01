@@ -55,11 +55,14 @@ def app():
     a = FakeApp()
     a.change(scenes.TitleScene(a))
     a.step(frames=10)
+    # ARCADE vorwählen: die Tests starten das Arcade-Spiel per Enter wie früher über START
+    a.scene.menu.index = a.scene.items.index("ARCADE")
     return a
 
 
-def select(app, index: int) -> None:
+def select(app, label: str) -> None:
     menu = app.scene.menu
+    index = app.scene.items.index(label)
     while menu.index != index:
         app.step(InputState(down=True))
     app.step(InputState(confirm=True))
@@ -73,17 +76,17 @@ def test_title_start_goes_to_play(app):
 
 def test_title_menu_entries(app):
     title = app.scene
-    select(app, 1)
+    select(app, "HIGHSCORES")
     assert isinstance(app.scene, scenes.HighscoreScene)
     app.step(frames=10)
     app.step(InputState(back=True))
     assert app.scene is title
-    select(app, 3)
+    select(app, "HOW TO PLAY")
     assert isinstance(app.scene, scenes.HelpScene)
     app.step(frames=10)
     app.step(InputState(confirm=True))
     assert app.scene is title
-    select(app, 4)
+    select(app, "QUIT")
     assert app.quitted
 
 
@@ -95,9 +98,10 @@ def test_back_on_title_jumps_to_quit(app):
 
 def test_mouse_hover_and_click(app):
     menu = app.scene.menu
-    x, y, w, h = menu.rect(2)
+    settings = app.scene.items.index("SETTINGS")
+    x, y, w, h = menu.rect(settings)
     app.step(InputState(mouse_x=x + w / 2, mouse_y=y + h / 2))
-    assert menu.index == 2
+    assert menu.index == settings
     # Klick ins Leere löst nichts aus
     app.step(InputState(mouse_x=2, mouse_y=2, click=True, confirm=True))
     assert isinstance(app.scene, scenes.TitleScene)
@@ -107,7 +111,7 @@ def test_mouse_hover_and_click(app):
 
 def test_settings_toggle_and_back(app):
     title = app.scene
-    select(app, 2)
+    select(app, "SETTINGS")
     sc = app.scene
     app.step(frames=5)
     app.step(InputState(confirm=True))  # MUSIC

@@ -1,7 +1,7 @@
 """Einstiegspunkt: Pyxel initialisieren, Einstellungen und Highscores laden, Szenen verwalten."""
 from __future__ import annotations
 
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 import pyxel
 
@@ -12,6 +12,9 @@ from . import settings as st
 from .input import PyxelInput
 from .scenes import Scene, TitleScene
 
+if TYPE_CHECKING:  # pragma: no cover
+    from .run.state import RunState
+
 
 class App:
     def __init__(self) -> None:
@@ -21,6 +24,10 @@ class App:
         self.settings = st.load()
         self.highscores = hs.load()
         self.last_name = "AAA"
+        # Einzige MetaProgress-Instanz; Hangar, Controller und Zusammenfassung nutzen genau diese
+        from .run.meta import load_meta
+
+        self.meta = load_meta()
         self.apply_settings()
         self.input = PyxelInput()
         self.scene: Scene = TitleScene(self)
@@ -54,6 +61,20 @@ class App:
 
     def save_highscores(self) -> None:
         hs.save(self.highscores)
+
+    # ------------------------------------------------------------------ Run
+
+    def start_run(self, state: "RunState") -> None:
+        """Neuen Run beginnen (Hangar, Tagesrun): speichern und zur Sternenkarte."""
+        from .run.controller import RunController
+
+        RunController(self, state, self.meta).begin()
+
+    def continue_run(self) -> bool:
+        """Gespeicherten Run fortsetzen. False, wenn keiner da ist oder die Datei unbrauchbar ist."""
+        from .run.controller import RunController
+
+        return RunController.resume(self, self.meta) is not None
 
     # ------------------------------------------------------------------ Ablauf
 
