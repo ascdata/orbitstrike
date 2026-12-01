@@ -39,7 +39,7 @@ def test_get_ship_unknown_raises():
 
 def test_new_run_applies_ship_and_threat():
     s = new_run(1, "warden", 6)
-    assert s.max_hp == 13 - 2 and s.hp == s.max_hp
+    assert s.max_hp == 13 - 3 and s.hp == s.max_hp
     assert s.weapon_kind == "laser" and "capacitor" in s.modules
     assert s.threat == 6 and s.seed == 1 and s.ship_id == "warden" and not s.daily
 

@@ -1,6 +1,7 @@
 """Simulationsbot: ganzer Run headless, deterministisch je Seed, mit Frame-Grenze."""
 from __future__ import annotations
 
+import multiprocessing
 import os
 
 os.environ.setdefault("SDL_VIDEODRIVER", "offscreen")
@@ -22,11 +23,17 @@ def _summary(r: B.BotResult) -> tuple:
             [(c.node_kind, c.sector, c.frames, c.won) for c in r.combats])
 
 
-def test_bot_run_is_deterministic():
-    a = B.run_bot(3, "starblade", 0)
-    b = B.run_bot(3, "starblade", 0)
+def test_bot_run_is_deterministic(monkeypatch):
+    # Je Run ein frischer Prozess mit festem Hash-Seed: Gegner-IDs sind Speicheradressen
+    # (Entity.id = id(self)), im selben Prozess hinge das Ergebnis an der Vorgeschichte.
+    monkeypatch.setenv("PYTHONHASHSEED", "0")
+    ctx = multiprocessing.get_context("spawn")
+    with ctx.Pool(2, maxtasksperchild=1) as pool:
+        a, b = pool.starmap(B.run_bot, [(3, "starblade", 0), (3, "starblade", 0)])
     assert _summary(a) == _summary(b)
     assert a.combats, "ein Run ohne Gefecht ist kein Run"
+    c = B.run_bot(4, "starblade", 0)
+    assert _summary(c) != _summary(a)
 
 
 def test_bot_completes_or_dies_within_frame_limit():

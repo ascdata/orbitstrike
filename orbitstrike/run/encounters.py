@@ -31,17 +31,17 @@ BIOMES: Dict[int, Dict[str, Any]] = {
 }
 
 ROWS = 7                     # Reihen der Sternenkarte, der Boss gilt als letzte Reihe
-WAVE_SHARES = (0.28, 0.33, 0.39)   # Budgetanteil je Welle, steigend
+WAVE_SHARES = (0.2, 0.24, 0.26, 0.3)   # Budgetanteil je Welle, steigend (Balance 2026-12-01: 4 statt 3 Wellen)
 BOSS_PREWAVE_BUDGET = 4      # kurze Vorwelle vor dem Boss: 4 + Sektor
-BUDGET_BASE = 8              # Gefechtsbudget: BASE + PER_SECTOR * Sektor (+ ELITE_BONUS ab Bedrohung 2)
-BUDGET_PER_SECTOR = 4
+BUDGET_BASE = 14             # Gefechtsbudget: BASE + PER_SECTOR * Sektor (+ ELITE_BONUS ab Bedrohung 2)
+BUDGET_PER_SECTOR = 6
 BUDGET_ELITE_BONUS = 2
-GROUP_SPACING = (60, 130)    # Frames zwischen zwei Gruppen einer Welle
+GROUP_SPACING = (200, 330)   # Frames zwischen zwei Gruppen einer Welle
 MORE_ELITES_CHANCE = 0.35    # Zusatzchance auf ein zweites Elite ab Bedrohung 2
 SECOND_AFFIX_CHANCE = 0.35   # Chance auf ein zweites Affix unter Bedrohung 7
 ENEMY_HP_MULT = 1.0          # Run-eigener HP-Faktor aller Gegner, unabhängig von der Bedrohung
 # Run-eigener HP-Faktor der Bosse je Sektor (Arcade-Grundwerte in bosses.py bleiben unberührt)
-BOSS_HP_MULT: Dict[int, float] = {1: 1.0, 2: 1.0, 3: 1.0}
+BOSS_HP_MULT: Dict[int, float] = {1: 3.5, 2: 7.5, 3: 7.0}
 MAX_GROUP = {"drifter": 6, "fighter": 7, "diver": 5, "asteroid": 4, "gunship": 2, "minelayer": 1, "shieldbearer": 2}
 
 

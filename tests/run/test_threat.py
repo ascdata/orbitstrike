@@ -30,7 +30,7 @@ def test_threat_steps_from_spec():
     assert T.dock_repair_ratio(2) == 0.5 and T.dock_repair_ratio(3) == 0.3
     assert T.shop_mult(3) == 1.0 and T.shop_mult(4) == 1.25
     assert T.enemy_bullet_speed(4) == 1.0 and T.enemy_bullet_speed(5) == 1.15
-    assert T.start_hp_delta(5) == 0 and T.start_hp_delta(6) == -2
+    assert T.start_hp_delta(5) == 0 and T.start_hp_delta(6) == -3
     assert not T.elites_two_affixes(6) and T.elites_two_affixes(7)
     assert not T.boss_extra_phase(7) and T.boss_extra_phase(8)
 

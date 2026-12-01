@@ -1,7 +1,7 @@
 """Bedrohungsstufen 0 bis 8. Jede Stufe enthält alle niedrigeren (kumulativ).
 
 1 Gegner +15 % HP; 2 mehr Elites; 3 Docks reparieren 30 % statt 50 %; 4 Shop +25 %;
-5 Gegnerkugeln +15 % Tempo; 6 Start mit -2 Max-HP; 7 Elites haben immer 2 Affixe;
+5 Gegnerkugeln +15 % Tempo; 6 Start mit -3 Max-HP; 7 Elites haben immer 2 Affixe;
 8 Bosse +1 Phase (Phasenschwellen verdichtet, HP +30 %).
 """
 from __future__ import annotations
@@ -20,7 +20,7 @@ _DESCRIPTIONS = (
     "DOCKS REPAIR 30% INSTEAD OF 50%",
     "SHOP PRICES +25%",
     "ENEMY BULLETS +15% SPEED",
-    "START WITH -2 MAX HP",
+    "START WITH -3 MAX HP",
     "ELITES ALWAYS HAVE 2 AFFIXES",
     "BOSSES +1 PHASE AND +30% HP",
 )
@@ -51,7 +51,7 @@ def enemy_bullet_speed(t: int) -> float:
 
 
 def start_hp_delta(t: int) -> int:
-    return -2 if clamp(t) >= 6 else 0
+    return -3 if clamp(t) >= 6 else 0
 
 
 def elites_two_affixes(t: int) -> bool:

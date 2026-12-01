@@ -115,6 +115,8 @@ class BotResult:
     timeout: bool = False
     combats: List[CombatLog] = field(default_factory=list)
     modules: List[str] = field(default_factory=list)
+    scrap_earned: int = 0
+    scrap_left: int = 0
 
 
 # ---------------------------------------------------------------------- Bot
@@ -181,7 +183,8 @@ class RunBot:
         return BotResult(seed=self.seed, ship=self.ship, threat=self.threat, won=s.status == "won",
                          sector=s.sector, nodes=s.counters.get("nodes", 0), frames=self.frames,
                          death_node=death_node, death_sector=death_sector, timeout=self.timeout,
-                         combats=list(self.combats), modules=list(s.modules))
+                         combats=list(self.combats), modules=list(s.modules),
+                         scrap_earned=s.counters.get("scrap_earned", 0), scrap_left=s.scrap)
 
     # ------------------------------------------------------------------ Karte
 

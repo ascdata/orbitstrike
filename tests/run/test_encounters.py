@@ -9,6 +9,7 @@ from orbitstrike import bosses
 from orbitstrike.bosses import BOSS_IDS, PhaseBoss, create_boss, create_boss_by_id
 from orbitstrike.director import Director
 from orbitstrike.input import InputState
+from orbitstrike.run import encounters as E
 from orbitstrike.run.encounter_director import EncounterDirector
 from orbitstrike.run.encounters import BIOMES, ENEMY_COST, Encounter, generate_encounter, wave_cost
 from orbitstrike.world import World
@@ -27,9 +28,9 @@ def test_encounter_deterministic_and_within_budget():
                     a = generate_encounter(11, sector, node, kind, threat)
                     b = generate_encounter(11, sector, node, kind, threat)
                     assert a == b
-                    budget = 8 + 4 * sector + 2 * (1 if threat >= 2 else 0)
+                    budget = E.BUDGET_BASE + E.BUDGET_PER_SECTOR * sector + E.BUDGET_ELITE_BONUS * (1 if threat >= 2 else 0)
                     assert 0 < sum(wave_cost(w) for w in a.waves) <= budget
-                    assert len(a.waves) == 3
+                    assert len(a.waves) == len(E.WAVE_SHARES)
     # anderer Knoten, anderes Gefecht (über mehrere Knoten hinweg mindestens ein Unterschied)
     encs = [generate_encounter(11, 1, f"r{r}c{c}", "combat", 0).waves for r in range(6) for c in range(4)]
     assert len({json.dumps(w) for w in encs}) > 1
@@ -193,7 +194,7 @@ def test_director_public_attributes_like_director():
                  "wave_count", "boss_index", "level", "rush"):
         assert hasattr(d, attr), attr
         assert hasattr(Director(), attr), attr
-    assert d.stage == 2 and d.wave_count == 3 and d.level == enc.level
+    assert d.stage == 2 and d.wave_count == len(E.WAVE_SHARES) and d.level == enc.level
     assert d.stage_title == enc.title and not d.finished
 
 
@@ -208,7 +209,7 @@ def test_director_hooks_and_events():
     assert w.enemy_hp_mult == 1.5 and w.enemy_bullet_speed == 1.2
     names = [n for n, _ in seen]
     assert names.count("elite_spawn") == len(enc.elites)
-    assert names.count("wave_start") == 3
+    assert names.count("wave_start") == len(E.WAVE_SHARES)
     # nach dem Ende passiert nichts mehr
     for _ in range(100):
         w.update(InputState())
@@ -222,7 +223,7 @@ def test_director_waits_for_wave_and_times_out():
     for _ in range(2000):
         w.player.invuln = 99
         w.update(InputState())  # niemand schießt: Wellen kommen nur über die Zeitgrenze
-    assert w.director.wave == 3
+    assert w.director.wave == len(E.WAVE_SHARES)
 
 
 def test_director_applies_mutator_and_boss_extra_phase():
