@@ -13,6 +13,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from .affixes import AFFIXES
 from .mutators import MUTATOR_TITLES, MUTATORS
+from . import threat as T
 from .rng import rng_for
 
 KINDS = ("combat", "elite", "anomaly", "boss")
@@ -32,9 +33,6 @@ BIOMES: Dict[int, Dict[str, Any]] = {
 ROWS = 7                     # Reihen der Sternenkarte, der Boss gilt als letzte Reihe
 WAVE_SHARES = (0.28, 0.33, 0.39)   # Budgetanteil je Welle, steigend
 BOSS_PREWAVE_BUDGET = 4      # kurze Vorwelle vor dem Boss: 4 + Sektor
-THREAT_MORE_ELITES = 2       # ab dieser Bedrohung mehr Elites und höheres Budget
-THREAT_TWO_AFFIXES = 7       # ab dieser Bedrohung immer 2 Affixe
-THREAT_BOSS_PHASE = 8        # ab dieser Bedrohung Bosse mit zusätzlicher Phase
 MAX_GROUP = {"drifter": 6, "fighter": 7, "diver": 5, "asteroid": 4, "gunship": 2, "minelayer": 1, "shieldbearer": 2}
 
 
@@ -126,7 +124,7 @@ def generate_encounter(seed: int, sector: int, node_id: str, kind: str, threat: 
     pool: Tuple[str, ...] = tuple(biome["enemies"])
     row = node_row(node_id)
     level = sector - 1 + 0.5 * (row / (ROWS - 1))
-    elite_bonus = 1 if threat >= THREAT_MORE_ELITES else 0
+    elite_bonus = 1 if T.more_elites(threat) else 0
     budget = 8 + 4 * sector + 2 * elite_bonus
 
     elites: List[Tuple[int, str, Tuple[str, ...]]] = []
@@ -137,7 +135,7 @@ def generate_encounter(seed: int, sector: int, node_id: str, kind: str, threat: 
 
     if kind == "boss":
         boss_id = rng.choice(list(biome["bosses"]))
-        extra_phase = sector == 3 or threat >= THREAT_BOSS_PHASE
+        extra_phase = sector == 3 or T.boss_extra_phase(threat)
         waves = [_build_wave(BOSS_PREWAVE_BUDGET + sector, pool, rng)]
         title = f"{biome['name']}: BOSS"
     else:
@@ -148,7 +146,7 @@ def generate_encounter(seed: int, sector: int, node_id: str, kind: str, threat: 
                 count = 2
             candidates = [k for k in pool if k != "fighter"] or list(pool)
             for _ in range(count):
-                n_aff = 2 if threat >= THREAT_TWO_AFFIXES or rng.random() < 0.35 else 1
+                n_aff = 2 if T.elites_two_affixes(threat) or rng.random() < 0.35 else 1
                 elites.append((rng.randrange(3), rng.choice(candidates), tuple(rng.sample(AFFIXES, n_aff))))
             # Reihenfolge der Spawns: nach Welle sortiert
             elites.sort(key=lambda e: e[0])

@@ -10,9 +10,9 @@ from typing import List
 
 MAX_THREAT = 8
 
-# Zusätzliche Elite-Chance je Gefechtsknoten ab Stufe 2. Die Spec sagt nur "mehr Elites",
-# der Wert ist eine eigene Festlegung und kann beim Balancing (Task 11) angepasst werden.
-EXTRA_ELITE_CHANCE = 0.15
+# Diese Datei ist die einzige Quelle für die Schwellen der Bedrohung. Wie stark "mehr Elites"
+# und die Boss-Zusatzphase wirken, legt allein encounters.generate_encounter fest (Budget,
+# Elite-Chance, HP x1.3 über bosses.create_boss_by_id). Nichts davon zusätzlich verdrahten.
 
 _DESCRIPTIONS = (
     "ENEMIES +15% HP",
@@ -34,8 +34,8 @@ def enemy_hp_mult(t: int) -> float:
     return 1.15 if clamp(t) >= 1 else 1.0
 
 
-def extra_elite_chance(t: int) -> float:
-    return EXTRA_ELITE_CHANCE if clamp(t) >= 2 else 0.0
+def more_elites(t: int) -> bool:
+    return clamp(t) >= 2
 
 
 def dock_repair_ratio(t: int) -> float:
@@ -60,11 +60,6 @@ def elites_two_affixes(t: int) -> bool:
 
 def boss_extra_phase(t: int) -> bool:
     return clamp(t) >= 8
-
-
-def boss_hp_mult(t: int) -> float:
-    """HP-Faktor der Bosse, gehört zur zusätzlichen Phase auf Stufe 8."""
-    return 1.3 if boss_extra_phase(t) else 1.0
 
 
 def describe(t: int) -> List[str]:
