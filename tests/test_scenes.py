@@ -270,3 +270,18 @@ def test_play_scene_emits_stage_intro(app):
     app.step()
     assert app.scene.hud.banner is not None
     assert app.scene.hud.banner.kind == "stage"
+
+
+def test_help_pages_switch_with_left_right(app):
+    from orbitstrike.scenes.help import PAGES
+
+    select(app, "HOW TO PLAY")
+    help_scene = app.scene
+    app.step(frames=10)
+    app.step(InputState(right=True))
+    assert app.scene is help_scene and help_scene.page == 1
+    assert PAGES[1][0] == "RUN BASICS"
+    app.step(InputState(right=True))
+    assert help_scene.page == 0
+    app.step(InputState(left=True))
+    assert help_scene.page == len(PAGES) - 1

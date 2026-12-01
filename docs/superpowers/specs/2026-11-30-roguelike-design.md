@@ -89,7 +89,7 @@ Tempo: EMBER 1.1, WARDEN 0.85, sonst 1.0.
 
 Sternenstaub je Run: 10 je Gefecht, 25 je Elite, 60 je Boss, x(1 + 0,15 x Bedrohung). Ausgaben im Hangar: Schiffe, Modul-Pakete (je Paket 5 neue Module in den Pool; zum Start sind 28 der 43 freigeschaltet, 3 Pakete schalten die übrigen 15 frei), Bedrohungsstufen werden durch Siege freigeschaltet (Sieg auf Stufe n schaltet n+1 frei). Keine dauerhaften Werte-Boni, damit Runs fair bleiben.
 
-Bedrohung 0 bis 8, kumulativ: 1 Gegner +15 % HP; 2 mehr Elites; 3 Docks reparieren 30 % statt 50 %; 4 Shop +25 %; 5 Gegnerkugeln +15 % Tempo; 6 Start mit -2 Max-HP; 7 Elites haben immer 2 Affixe; 8 Bosse +1 Phase (alle Phasenschwellen verdichtet, HP +30 %).
+Bedrohung 0 bis 8, kumulativ: 1 Gegner +15 % HP; 2 mehr Elites; 3 Docks reparieren 30 % statt 50 %; 4 Shop +25 %; 5 Gegnerkugeln +15 % Tempo; 6 Start mit -3 Max-HP (Balance 2026-12-01, vorher -2); 7 Elites haben immer 2 Affixe; 8 Bosse +1 Phase (alle Phasenschwellen verdichtet, HP +30 %).
 
 Statistik und Kodex: entdeckte Module, Gegner, Bosse; Bestwerte je Schiff.
 

@@ -28,7 +28,7 @@ SECTOR_NAMES = {1: "OUTER RIM", 2: "MINEFIELD NEBULA", 3: "VOID EXPANSE"}
 
 # Anzeigename und Kurzbeschreibung je Knotentyp
 KIND_INFO: Dict[str, Tuple[str, str]] = {
-    "combat": ("COMBAT", "3 WAVES, THEN DRAFT"),
+    "combat": ("COMBAT", "4 WAVES, THEN DRAFT"),
     "elite": ("ELITE", "WAVES AND ELITE FOES, RARER DRAFT"),
     "shop": ("SHOP", "MODULES, WEAPON, REPAIR, AMMO"),
     "event": ("EVENT", "UNKNOWN SIGNAL, MAKE A CHOICE"),

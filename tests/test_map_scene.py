@@ -198,3 +198,10 @@ def test_map_enter_plays_map_music(monkeypatch):
     sc = MapScene(FakeApp(), FakeController(generate_map(1, 1, 0)))
     sc.enter()
     assert played == ["map"]
+
+
+def test_combat_tooltip_matches_wave_count():
+    from orbitstrike.run.encounters import WAVE_SHARES
+    from orbitstrike.scenes.map import KIND_INFO
+
+    assert KIND_INFO["combat"][1].startswith(f"{len(WAVE_SHARES)} WAVES")
