@@ -17,6 +17,9 @@ os.environ.setdefault("ORBITSTRIKE_HOME", tempfile.mkdtemp(prefix="orbitstrike-s
 # Rauchtest immer ohne Ton
 os.environ.setdefault("ORBITSTRIKE_MUTE", "1")
 
+# Nie ein sichtbares Fenster öffnen; Screenshots gehen trotzdem
+os.environ.setdefault("SDL_VIDEODRIVER", "offscreen")
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pyxel  # noqa: E402
