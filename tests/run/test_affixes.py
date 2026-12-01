@@ -39,7 +39,7 @@ def test_make_elite_basics():
     make_elite(e, ("armored", "swift"), w)
     assert e.elite and e.affixes == ("armored", "swift")
     assert e.max_hp == pytest.approx(base * ELITE_HP_MULT) and e.hp == e.max_hp
-    assert f"affix_{id(e)}" in sources(w)
+    assert f"affix_{e.id}" in sources(w)
 
 
 def test_unknown_affix_rejected():
@@ -91,7 +91,7 @@ def test_affix_hooks_removed_on_death():
     w = arena()
     e = spawn(w)
     make_elite(e, ("splitting", "warding", "vengeful", "regenerating"), w)
-    src = f"affix_{id(e)}"
+    src = f"affix_{e.id}"
     assert src in sources(w)
     e.hp = 1
     w.damage_enemy(e, 5, can_crit=False)
@@ -106,7 +106,7 @@ def test_affix_hooks_removed_when_enemy_leaves():
     make_elite(e, ("regenerating",), w)
     e.alive = False  # z. B. aus dem Bild geflogen, ohne Abschuss
     step(w, 1)
-    assert f"affix_{id(e)}" not in sources(w)
+    assert f"affix_{e.id}" not in sources(w)
 
 
 def test_two_elites_do_not_share_hooks():
@@ -118,7 +118,7 @@ def test_two_elites_do_not_share_hooks():
     a.hp = 1
     w.damage_enemy(a, 5, can_crit=False)
     assert len(w.enemy_bullets) == 10
-    assert f"affix_{id(b)}" in sources(w) and f"affix_{id(a)}" not in sources(w)
+    assert f"affix_{b.id}" in sources(w) and f"affix_{a.id}" not in sources(w)
 
 
 def test_arcade_world_has_no_affix_hooks():

@@ -1,7 +1,7 @@
 """Elite-Affixe. Ein Elite ist ein normaler Gegner mit 3x HP, Umrandung und 1 bis 2 Affixen.
 
 Werte wie Panzerung und Tempo setzt make_elite direkt am Gegner, alles Laufende hängt an
-World-Hooks mit der Quelle f"affix_{id(enemy)}". Stirbt der Gegner oder verlässt er das Bild,
+World-Hooks mit der Quelle f"affix_{enemy.id}". Stirbt der Gegner oder verlässt er das Bild,
 meldet er diese Hooks wieder ab. Logik ruft Pyxel nie auf, nur draw_elite_overlay zeichnet.
 """
 from __future__ import annotations
@@ -11,7 +11,7 @@ import math
 from typing import TYPE_CHECKING, Dict, Tuple
 
 from .. import config as C
-from ..entities import Bullet, Planet
+from ..entities import Bullet, Planet, next_enemy_id
 
 if TYPE_CHECKING:  # pragma: no cover
     from ..entities import Enemy
@@ -42,7 +42,7 @@ REGEN_PER_SECOND = 0.02      # REGENERATING: 2 % der Max-HP pro Sekunde
 
 
 def hook_source(enemy: "Enemy") -> str:
-    return f"affix_{id(enemy)}"
+    return f"affix_{enemy.id}"
 
 
 def make_elite(enemy: "Enemy", affixes: Tuple[str, ...], world: "World") -> None:
@@ -62,7 +62,7 @@ def make_elite(enemy: "Enemy", affixes: Tuple[str, ...], world: "World") -> None
 
     source = hook_source(enemy)
     # Nachbar-ID -> (Nachbar, Frame der letzten Schildvergabe). Der Nachbar steht mit drin,
-    # damit tote Einträge erkannt werden und eine wiederverwendete id() nicht in der Abklingzeit hängt.
+    # damit tote Einträge erkannt werden.
     warded: Dict[int, Tuple["Enemy", int]] = {}
 
     def on_tick(w: "World", **kw) -> None:
@@ -117,7 +117,7 @@ def _split(world: "World", enemy: "Enemy") -> None:
     hp = enemy.max_hp * SPLIT_HP
     for side in (-1, 1):
         twin = copy.copy(enemy)
-        twin.id = id(twin)
+        twin.id = next_enemy_id()
         twin.status = {}
         twin.alive = True
         twin.elite = False

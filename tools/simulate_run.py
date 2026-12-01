@@ -7,11 +7,9 @@ Ausgabe je Konfiguration: Siegquote, mittlere Dauer je Gefecht in Sekunden nach 
 (nur gewonnene Gefechte, ohne Siegesbanner), Todesursachen nach Knotentyp und Sektor.
 Öffnet kein Fenster, spielt keinen Ton und schreibt Spielstände nur in ein Wegwerfverzeichnis.
 
-Reproduzierbarkeit: Gegner-IDs sind Speicheradressen (Entity.id = id(self)), und davon hängen
-Kugeltreffer und Affix-Hooks ab. Deshalb startet das Skript sich mit festem PYTHONHASHSEED neu
-und spielt jeden Run in einem frisch gestarteten Prozess (spawn, nicht fork: ein Fork übernähme
-die je nach Ablauf verschiedene Speicherbelegung des Elternprozesses); so ergibt derselbe Aufruf
-dieselben Zahlen.
+Reproduzierbarkeit: Runs sind je Seed deterministisch (fortlaufende Gegner-IDs). Zusätzlich
+startet das Skript sich mit festem PYTHONHASHSEED neu und spielt jeden Run in einem frisch
+gestarteten Prozess (spawn) mit eigenem Wegwerfverzeichnis.
 """
 from __future__ import annotations
 
@@ -42,7 +40,7 @@ from typing import List, Tuple  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from orbitstrike.run.bot import BotResult, run_bot, summarize_combats  # noqa: E402
+from orbitstrike.run.bot import BotResult, run_bot_isolated, summarize_combats  # noqa: E402
 from orbitstrike.config import FPS  # noqa: E402
 from orbitstrike.run.ships import SHIP_IDS  # noqa: E402
 
@@ -50,11 +48,8 @@ NODE_ORDER = ("combat", "elite", "anomaly", "event", "boss")
 
 
 def _job(args: Tuple[int, str, int]) -> BotResult:
-    seed, ship, threat = args
     # je Run eigenes Verzeichnis, damit sich parallele run.json nicht überschreiben
-    with tempfile.TemporaryDirectory(prefix="orbitstrike-sim-") as home:
-        os.environ["ORBITSTRIKE_HOME"] = home
-        return run_bot(seed, ship, threat)
+    return run_bot_isolated(*args)
 
 
 def _parse_list(text: str, allowed: Tuple[str, ...]) -> List[str]:

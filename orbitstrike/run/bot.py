@@ -309,6 +309,23 @@ def run_bot(seed: int, ship: str = "starblade", threat: int = 0) -> BotResult:
     return RunBot(seed, ship, threat).play()
 
 
+def run_bot_isolated(seed: int, ship: str = "starblade", threat: int = 0) -> BotResult:
+    """Wie run_bot, aber mit eigenem Wegwerf-ORBITSTRIKE_HOME (für parallele Prozesse)."""
+    import os
+    import tempfile
+
+    old = os.environ.get("ORBITSTRIKE_HOME")
+    with tempfile.TemporaryDirectory(prefix="orbitstrike-sim-") as home:
+        os.environ["ORBITSTRIKE_HOME"] = home
+        try:
+            return run_bot(seed, ship, threat)
+        finally:
+            if old is None:
+                os.environ.pop("ORBITSTRIKE_HOME", None)
+            else:
+                os.environ["ORBITSTRIKE_HOME"] = old
+
+
 def summarize_combats(results: List[BotResult]) -> Dict[str, Any]:
     """Mittlere Gefechtsdauer in Sekunden je Knotentyp (nur gewonnene Gefechte)."""
     from .. import config as C

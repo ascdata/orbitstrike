@@ -23,17 +23,23 @@ def _summary(r: B.BotResult) -> tuple:
             [(c.node_kind, c.sector, c.frames, c.won) for c in r.combats])
 
 
-def test_bot_run_is_deterministic(monkeypatch):
-    # Je Run ein frischer Prozess mit festem Hash-Seed: Gegner-IDs sind Speicheradressen
-    # (Entity.id = id(self)), im selben Prozess hinge das Ergebnis an der Vorgeschichte.
-    monkeypatch.setenv("PYTHONHASHSEED", "0")
-    ctx = multiprocessing.get_context("spawn")
-    with ctx.Pool(2, maxtasksperchild=1) as pool:
-        a, b = pool.starmap(B.run_bot, [(3, "starblade", 0), (3, "starblade", 0)])
+def test_bot_run_is_deterministic():
+    # nacheinander im selben Prozess: Gegner-IDs sind fortlaufend, nicht Speicheradressen
+    a = B.run_bot(3, "warden", 0)
+    b = B.run_bot(3, "warden", 0)
     assert _summary(a) == _summary(b)
     assert a.combats, "ein Run ohne Gefecht ist kein Run"
-    c = B.run_bot(4, "starblade", 0)
+    c = B.run_bot(4, "warden", 0)
     assert _summary(c) != _summary(a)
+
+
+def test_bot_run_is_deterministic_across_processes(monkeypatch):
+    # je Kind eigenes ORBITSTRIKE_HOME (run_bot_isolated), anderer Hash-Seed als der Testprozess
+    monkeypatch.setenv("PYTHONHASHSEED", "123")
+    ctx = multiprocessing.get_context("spawn")
+    with ctx.Pool(2, maxtasksperchild=1) as pool:
+        a, b = pool.starmap(B.run_bot_isolated, [(3, "starblade", 0), (3, "starblade", 0)])
+    assert _summary(a) == _summary(b) == _summary(B.run_bot(3, "starblade", 0))
 
 
 def test_bot_completes_or_dies_within_frame_limit():

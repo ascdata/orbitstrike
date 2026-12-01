@@ -1,6 +1,7 @@
 """Basis-Entitäten. update() ist frei von Pyxel-Aufrufen, nur draw() zeichnet."""
 from __future__ import annotations
 
+import itertools
 import math
 from typing import TYPE_CHECKING
 
@@ -8,6 +9,14 @@ import pyxel
 
 from . import config as C
 from . import gfx
+
+# Fortlaufende Gegner-IDs statt Speicheradressen: id() kann nach dem Tod eines Gegners
+# wiederverwendet werden und macht Läufe vom Speicherverlauf abhängig (nicht deterministisch).
+_ENEMY_IDS = itertools.count(1)
+
+
+def next_enemy_id() -> int:
+    return next(_ENEMY_IDS)
 
 if TYPE_CHECKING:  # pragma: no cover
     from .world import World
@@ -226,7 +235,7 @@ class Enemy(Entity):
         super().__init__(x, y)
         self.hp = float(self.max_hp)
         self.flash = 0              # Frames weißes Aufblitzen nach Treffer
-        self.id = id(self)
+        self.id = next_enemy_id()
         self.status: dict[str, int] = {}   # Statuseffekte: burn, slow, freeze mit Restdauer in Frames
         self.tempo_acc = 0.0               # angesparte Bruchteile von tempo
         self.burn_tick = 0                 # Frames unter Brand, alle 30 ein Schadenspunkt
