@@ -23,7 +23,7 @@ if TYPE_CHECKING:  # pragma: no cover
 
 SECTOR_NAMES = {1: "OUTER RIM", 2: "MINEFIELD NEBULA", 3: "VOID EXPANSE"}
 
-# Anzeigename, Kurzbeschreibung und Symbolfarben (Hauptfarbe, Akzent) je Knotentyp
+# Anzeigename und Kurzbeschreibung je Knotentyp
 KIND_INFO: Dict[str, Tuple[str, str]] = {
     "combat": ("COMBAT", "3 WAVES, THEN DRAFT"),
     "elite": ("ELITE", "WAVES AND ELITE FOES, RARER DRAFT"),
@@ -34,6 +34,7 @@ KIND_INFO: Dict[str, Tuple[str, str]] = {
     "anomaly": ("ANOMALY", "MUTATED FIGHT, DOUBLE REWARD"),
     "boss": ("BOSS", "SECTOR BOSS, EPIC+ DRAFT"),
 }
+# Symbolfarben (Hauptfarbe, Akzent) je Knotentyp
 KIND_COLORS: Dict[str, Tuple[int, int]] = {
     "combat": (C.WHITE, C.LIGHT_BLUE),
     "elite": (C.RED, C.BLACK),
@@ -63,6 +64,8 @@ class MapScene(_StarScene):
         self.controller = controller
         self.index = 0
         self.hover: Optional[str] = None
+        # zuletzt gesehene Position, bei Änderung startet die Auswahl wieder beim ersten Knoten
+        self._seen_position: Optional[str] = controller.state.position
 
     # ------------------------------------------------------------------ Logik
 
@@ -98,6 +101,10 @@ class MapScene(_StarScene):
 
     def update(self, inp: InputState) -> None:
         super().update(inp)
+        position = self.controller.state.position
+        if position != self._seen_position:
+            self._seen_position = position
+            self.index = 0
         options = self.choices()
         ids = [n.id for n in options]
         self.hover = self.hit(inp.mouse_x, inp.mouse_y)

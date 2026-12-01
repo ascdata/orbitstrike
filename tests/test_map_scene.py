@@ -109,3 +109,24 @@ def test_no_choices_is_harmless():
     sc.update(InputState(right=True))
     sc.update(InputState(confirm=True))
     assert ctrl.chosen is None and sc.selected() is None
+
+
+
+def test_index_resets_when_position_changes():
+    # Szene bleibt nach choose_node bestehen, die Auswahl in der neuen Reihe startet beim ersten Knoten
+    for seed in range(200):
+        m = generate_map(seed, 1, 0)
+        last = len(m.starts()) - 1
+        succ = m.successors(m.starts()[-1].id)
+        if last % len(succ) != 0:
+            break
+    ctrl = FakeController(m)
+    sc = MapScene(FakeApp(), ctrl)
+    for _ in range(last):
+        sc.update(InputState(right=True))
+    sc.update(InputState(confirm=True))
+    assert ctrl.chosen == m.starts()[-1].id
+    ctrl.state.position = ctrl.chosen
+    ctrl.state.visited.append(ctrl.chosen)
+    sc.update(InputState())
+    assert sc.selected().id == succ[0].id
