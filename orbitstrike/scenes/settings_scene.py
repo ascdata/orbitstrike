@@ -23,13 +23,14 @@ class SettingsScene(_StarScene):
         def onoff(flag: bool) -> str:
             return "ON" if flag else "OFF"
 
-        self.keys = ["music", "sfx", "screenshake", "difficulty", "fullscreen", "back"]
+        self.keys = ["music", "sfx", "screenshake", "difficulty", "fullscreen", "damage_numbers", "back"]
         self.menu = Menu([
             lambda: f"MUSIC        {onoff(s.music):>6}",
             lambda: f"SOUND FX     {onoff(s.sfx):>6}",
             lambda: f"SCREENSHAKE  {onoff(s.screenshake):>6}",
             lambda: f"DIFFICULTY   {s.difficulty.upper():>6}",
             lambda: f"FULLSCREEN   {onoff(s.fullscreen):>6}",
+            lambda: f"DAMAGE NUMBERS {onoff(s.damage_numbers):>4}",
             "BACK",
         ], 120, spacing=20, width=220)
 
@@ -48,7 +49,7 @@ class SettingsScene(_StarScene):
         s = self.app.settings
         if key == "difficulty":
             s.cycle_difficulty(step)
-        elif key in ("music", "sfx", "screenshake", "fullscreen"):
+        elif key in ("music", "sfx", "screenshake", "fullscreen", "damage_numbers"):
             setattr(s, key, not getattr(s, key))
         else:
             return
@@ -57,6 +58,9 @@ class SettingsScene(_StarScene):
         if self.in_game:
             # Wackeln sofort übernehmen, Schwierigkeit erst in der nächsten Partie
             self.back_to.world.screenshake = s.screenshake  # type: ignore[union-attr]
+            juice = getattr(self.back_to, "juice", None)
+            if juice is not None:
+                juice.damage_numbers = s.damage_numbers
 
     def update(self, inp: InputState) -> None:
         super().update(inp)

@@ -3,7 +3,8 @@
 Schnittstelle:
     setup()                       einmal nach pyxel.init
     handle_events(events)         jeden Spielframe mit World.events aufrufen
-    play_music(name)              title, stage, boss, gameover (boss_fast setzt boss_phase selbst)
+    play_music(name)              title, stage, boss, gameover, map, shop (boss_fast setzt boss_phase selbst)
+    play_sfx(name)                Effekt direkt, z. B. draft_open, buy, scrap aus den Run-Szenen
     stop_music()
     set_enabled(music, sfx)       Schalter aus dem Settings-Menü
     set_volume(music, sfx)        Lautstärke 0.0 bis 1.0 je Gruppe
@@ -163,6 +164,28 @@ _WARN_SIREN = "a2 d4^ a2^ d4^ a2^ d4^ a2^ d4^ a2^ d4^ a2^ d4^ a2^ d4^ a2^ d4^"
 _WARN_LOW = "a1 d3^ a1^ d3^ a1^ d3^ a1^ d3^ a1^ d3^ a1^ d3^ a1^ d3^ a1^ d3^"
 _WARN_PULSE = "K...K...K...K...K...K...K...KKKK"
 
+# Sternenkarte: C-Dur, ruhig und schwebend, lange Töne mit Vibrato
+_MAP_MEL = (
+    "c4~ - - - - - g3 - a3~ - - - - - - - "
+    "f3~ - - - a3 - c4 - e4~ - - - - - - - "
+    "d4~ - - - - - c4 - a3~ - - - g3 - - - "
+    "e3~ - - - g3 - - - c4~ - - - - - - - "
+)
+_MAP_CHORDS = ["c/e3/g3/c4", "f/f3/a3/c4", "d/d3/f3/a3", "c/e3/g3/c4"]
+_MAP_BASS = _chords(_MAP_CHORDS, "L-------H-------", {"L": 1, "H": 2})
+_MAP_ARP = _chords(_MAP_CHORDS, "1.2.3.2.1.2.3.2.", {"L": 2, "H": 3})
+
+# Shop: G-Dur, locker hüpfend, leises Schlagzeug
+_SHOP_MEL = (
+    "g3 - b3 - d4 - b3 - c4 - b3 - a3 - g3 - "
+    "e3 - g3 - b3 - g3 - a3 - g3 - e3 - - - "
+    "c4 - e4 - g4 - e4 - d4 - c4 - b3 - a3 - "
+    "d4 - - - c4 - b3 - a3 - - - d3 - - - "
+)
+_SHOP_CHORDS = ["g/g3/b3/d4", "e/e3/g3/b3", "c/e3/g3/c4", "d/d3/f#3/a3"]
+_SHOP_BASS = _chords(_SHOP_CHORDS, "L...H...L...H.L.", {"L": 1, "H": 2})
+_SHOP_DRUMS = "K...h.h.S...h.hH" * 3 + "K...h.h.S...S.hH"
+
 # Musik: Name -> (Index, loop, [(Spur, speed) je Kanal])
 _SND_MUSIC_BASE = 0
 _MUSIC_DEFS = {
@@ -202,8 +225,19 @@ _MUSIC_DEFS = {
         (_track(_WARN_LOW, "t", 6), 15),
         (_drums(_WARN_PULSE), 15 // 2),
     ]),
+    # Roguelike: Sternenkarte und Shop (Index 8 liegt über den 8 Standard-Musikplätzen, setup() legt ihn an)
+    "map": (7, True, [
+        (_track(_MAP_MEL, "s", 3), 20),
+        (_track(_MAP_BASS, "t", 5), 20),
+        (_track(_MAP_ARP, "p", 2, "f"), 20),
+    ]),
+    "shop": (8, True, [
+        (_track(_SHOP_MEL, "p", 4), 14),
+        (_track(_SHOP_BASS, "t", 6, "f"), 14),
+        (_drums(_SHOP_DRUMS), 14),
+    ]),
 }
-BACKGROUND_MUSIC = ("title", "stage", "boss", "boss_fast", "gameover")
+BACKGROUND_MUSIC = ("title", "stage", "boss", "boss_fast", "gameover", "map", "shop")
 JINGLES = ("stage_clear", "boss_warning")
 
 
@@ -240,8 +274,18 @@ _SFX_DEFS = {
     "bomb": (4, "c3 b2 a2 g2 f2 e2 d2 c2 b1 a1 g1 f1", "n", "777665544321", "nnnnnnnnnnnf", 6),
     "boss_defeated": (5, "c3 e3 g3 c4 e4 g4 c4 e4 g4 b4 b4 b4", "p", "666666666543", "nnnnnnnnnvvf", 5),
     "player_dead": (5, "c4 a3 f3 d3 b2 g2 e2 c2 a1 f1 d1 c1", "ssssnnnnnnnn", "776655443321", "f", 7),
+    # Roguelike: häufige Effekte kurz, leise und unwichtig, seltene Meldungen deutlich
+    "crit": (2, "e4 b4 e4", "p", "445", "nnf", 2),
+    "chain": (1, "c4 g3 c#4 g#3", "n", "4332", "nnnf", 2),
+    "module_trigger": (1, "g3 d4", "t", "3", "nf", 2),
+    "scrap": (2, "a3 e4", "p", "34", "nf", 2),
+    "synergy": (3, "c3 e3 g3 c4 e4 g4 c4 g4", "s", "44555566", "nnnnnnvf", 4),
+    "elite_spawn": (3, "a1 a#1 a1 a#1 e2 e2", "s", "566665", "nnnnvf", 5),
+    "encounter_clear": (4, "c3 g3 c4 e4 g4 e4 g4 g4", "pppppppt", "55556665", "nnnnnnvf", 6),
+    "draft_open": (2, "c3 g3 d4 a4 e4", "t", "44554", "nnnnf", 3),
+    "buy": (2, "e4 b4 b4", "p", "554", "nnf", 3),
 }
-_SND_SFX_BASE = 32  # Musik belegt die Sounds 0 bis 17
+_SND_SFX_BASE = 28  # Musik belegt die Sounds 0 bis 26 (3 je Stück)
 
 # Ab dieser Größe gilt eine Explosion als groß
 BIG_EXPLOSION = 24
@@ -321,7 +365,10 @@ def setup() -> None:
     global _ready, _backend, _base_gain
     import pyxel
 
+    _ensure_music_slots(pyxel)
     for name, (idx, _, tracks) in _MUSIC_DEFS.items():
+        if idx >= len(pyxel.musics):
+            continue  # Pyxel ohne erweiterbare Musikliste: Stück bleibt stumm
         seqs = []
         for ch, ((notes, tone, vol, eff), speed) in enumerate(tracks):
             snd = _SND_MUSIC_BASE + idx * 3 + ch
@@ -341,6 +388,17 @@ def setup() -> None:
         return
     _backend = _PyxelBackend()
     _apply_volume()
+
+
+def _ensure_music_slots(pyxel) -> None:
+    """Musikliste von Pyxel bis zum höchsten Index verlängern (Pyxel hat 8 Plätze)."""
+    need = max(idx for idx, _, _ in _MUSIC_DEFS.values()) + 1
+    music_cls = getattr(pyxel, "Music", None)
+    try:
+        while len(pyxel.musics) < need and music_cls is not None:
+            pyxel.musics.append(music_cls())
+    except Exception:  # pragma: no cover
+        pass
 
 
 def _sfx_index(name: str) -> int:
@@ -444,6 +502,9 @@ def play_sfx(name: str) -> bool:
 
 
 _HEAL_KINDS = ("heal", "life", "hp", "health", "shield")
+# Roguelike-Ereignisse mit gleichnamigem Effekt. draft_open, buy und scrap sind keine World-Ereignisse,
+# die Run-Szenen rufen dafür play_sfx(name). graze bleibt stumm, weil es auch im Arcade-Modus kommt.
+_RUN_EVENT_SFX = ("crit", "chain", "module_trigger", "synergy", "elite_spawn", "encounter_clear")
 _SHOOT_BY_WEAPON = {
     "blaster": "shoot",
     "spread": "shoot_spread",
@@ -469,6 +530,8 @@ def _sfx_for(name: str, data: dict) -> Optional[str]:
         return "enemy_hit_boss" if data.get("boss") else "enemy_hit"
     if name == "pickup":
         kind = str(data.get("kind", "")).lower()
+        if kind == "scrap":
+            return "scrap"
         return "pickup_heal" if kind in _HEAL_KINDS else "pickup"
     if name == "stage_start":
         return "stinger"
@@ -479,6 +542,8 @@ def _sfx_for(name: str, data: dict) -> Optional[str]:
         return "boss_phase"
     if name in ("overheat", "cooled", "rocket", "bomb", "boss_defeated", "player_hit", "player_dead",
                 "shield_hit", "weapon_upgrade", "weapon_switch", "weapon_max"):
+        return name
+    if name in _RUN_EVENT_SFX:
         return name
     return None
 

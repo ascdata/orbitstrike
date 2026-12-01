@@ -23,6 +23,7 @@ class Settings:
     screenshake: bool = True
     difficulty: str = "normal"
     fullscreen: bool = False
+    damage_numbers: bool = True   # Schadenszahlen der Saft-Schicht (nur im Run, juice.py)
 
     @property
     def difficulty_factor(self) -> float:
@@ -45,7 +46,7 @@ class Settings:
         s = cls()
         if not isinstance(data, dict):
             return s
-        for key in ("music", "sfx", "screenshake", "fullscreen"):
+        for key in ("music", "sfx", "screenshake", "fullscreen", "damage_numbers"):
             value = data.get(key)
             if isinstance(value, bool):
                 setattr(s, key, value)

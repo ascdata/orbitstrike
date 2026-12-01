@@ -164,6 +164,25 @@ def test_pause_menu_and_settings_return(app):
     assert isinstance(app.scene, scenes.TitleScene)
 
 
+def test_settings_damage_numbers_toggle_reaches_juice(app):
+    from orbitstrike.juice import JuiceLayer
+
+    app.step(InputState(confirm=True))
+    play = app.scene
+    play.juice = JuiceLayer(damage_numbers=app.settings.damage_numbers)
+    sc = scenes.SettingsScene(app, back_to=play)
+    app.change(sc)
+    app.step(frames=5)
+    i = sc.keys.index("damage_numbers")
+    assert "DAMAGE NUMBERS" in sc.menu.label(i) and "ON" in sc.menu.label(i)
+    while sc.menu.index != i:
+        app.step(InputState(down=True))
+    app.step(InputState(confirm=True))
+    assert app.settings.damage_numbers is False
+    assert play.juice.damage_numbers is False
+    assert "OFF" in sc.menu.label(i)
+
+
 def test_difficulty_applied_on_start(app):
     app.settings.difficulty = "easy"
     app.step(InputState(confirm=True))
