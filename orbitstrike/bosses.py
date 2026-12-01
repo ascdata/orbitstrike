@@ -790,3 +790,81 @@ def create_boss(index: int) -> Boss:
         boss.max_hp *= 1 + 0.6 * loop
         boss.hp = boss.max_hp
     return boss
+
+
+# --------------------------------------------------------------------------- Roguelike: Bosse nach ID
+
+BOSS_IDS = {"galaxy": GalaxyBoss, "pirate": PirateBoss, "swarm": SwarmMother, "bastion": Fortress, "phantom": Phantom}
+
+EXTRA_PHASE_SHIFT = 0.15     # alle Phasenschwellen rücken um so viel nach oben
+EXTRA_PHASE_AT = 0.15        # zusätzliche letzte Schwelle
+EXTRA_PHASE_HP = 1.3         # HP-Faktor bei zusätzlicher Phase
+OVERDRIVE_TEMPO = 1.3        # Tempo des Bosses in der zusätzlichen Phase
+
+
+class ExtraPhaseMixin:
+    """Zusätzliche Schlussphase (Bedrohung 8, Void Phantom in Sektor 3).
+
+    Die Angriffs- und Zeichenlogik der Bosse kennt nur ihre eigenen Phasen. In der
+    zusätzlichen Phase sehen move, attack und draw deshalb die letzte reguläre Phase,
+    der Boss läuft aber mit OVERDRIVE_TEMPO schneller.
+    """
+
+    base_phase_count = 2
+    overdrive = False
+
+    def _as_base_phase(self, fn, *args):
+        real = self.phase
+        if real > self.base_phase_count:
+            self.phase = self.base_phase_count
+        try:
+            return fn(*args)
+        finally:
+            self.phase = real
+
+    def move(self, world: "World") -> None:
+        self._as_base_phase(super().move, world)  # type: ignore[misc]
+
+    def attack(self, world: "World") -> None:
+        self._as_base_phase(super().attack, world)  # type: ignore[misc]
+
+    def draw(self) -> None:  # pragma: no cover
+        self._as_base_phase(super().draw)  # type: ignore[misc]
+
+    def on_phase(self, world: "World") -> None:
+        if self.phase > self.base_phase_count:
+            # Nur der allgemeine Phasenwechsel, keine Sonderaktion der letzten Phase ein zweites Mal
+            PhaseBoss.on_phase(self, world)  # type: ignore[arg-type]
+            self.overdrive = True
+            self.tempo = max(self.tempo, OVERDRIVE_TEMPO)
+        else:
+            super().on_phase(world)  # type: ignore[misc]
+
+
+_EXTRA_CLASSES: dict = {}
+
+
+def _extra_phase_class(cls: type) -> type:
+    """Unterklasse mit ExtraPhaseMixin, je Bossklasse einmal erzeugt."""
+    if cls not in _EXTRA_CLASSES:
+        _EXTRA_CLASSES[cls] = type(cls.__name__ + "Extra", (ExtraPhaseMixin, cls), {})
+    return _EXTRA_CLASSES[cls]
+
+
+def create_boss_by_id(boss_id: str, hp_mult: float = 1.0, extra_phase: bool = False) -> Boss:
+    """Boss für ein Run-Gefecht. extra_phase: Schwellen +0.15, zusätzliche Schwelle 0.15, HP x1.3."""
+    if boss_id not in BOSS_IDS:
+        raise ValueError(f"unbekannter Boss {boss_id!r}")
+    cls = BOSS_IDS[boss_id]
+    if extra_phase:
+        base = tuple(cls.phase_thresholds)
+        boss = _extra_phase_class(cls)()
+        boss.base_phase_count = len(base) + 1
+        boss.phase_thresholds = tuple(min(0.95, t + EXTRA_PHASE_SHIFT) for t in base) + (EXTRA_PHASE_AT,)
+        hp_mult *= EXTRA_PHASE_HP
+    else:
+        boss = cls()
+    if hp_mult != 1.0:
+        boss.max_hp *= hp_mult
+        boss.hp = boss.max_hp
+    return boss
