@@ -161,3 +161,22 @@ def test_broken_meta_file_still_opens(tmp_path):
     app.change(scene)
     app.step(frames=10)
     assert scene.meta == M.MetaProgress()
+
+
+def test_letters_on_seed_row_do_not_block_navigation():
+    app, scene = hangar()
+    goto(app, scene, "seed")
+    app.step(InputState(down=True, text="S"))      # S ist zugleich Menütaste
+    assert scene.ROWS[scene.menu.index] == "start" and scene.seed_text == ""
+
+
+def test_escape_on_seed_row_leaves_hangar():
+    target = object.__new__(HangarScene)
+    target.enter = lambda: None
+    for typed in ("", "12"):
+        app, scene = hangar(back_to=target)
+        goto(app, scene, "seed")
+        if typed:
+            app.step(InputState(text=typed))
+        app.step(InputState(back=True, pause=True))  # ESC meldet back und pause
+        assert app.scene is target

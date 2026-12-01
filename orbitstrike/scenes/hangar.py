@@ -131,10 +131,12 @@ class HangarScene(_StarScene):
         if self.frame < 4:
             return
         row = self.ROWS[self.menu.index]
-        if row == "seed" and (inp.text or inp.back):
+        # Seed-Zeile: nur Ziffern zählen (Buchstaben wie WASD bleiben Navigation),
+        # Backspace löscht; ESC (meldet auch pause) und Backspace bei leerem Seed verlassen den Hangar
+        digits = "".join(ch for ch in inp.text if ch.isdigit())
+        if row == "seed" and (digits or (inp.back and not inp.pause and self.seed_text)):
             if inp.back:
                 self.seed_text = self.seed_text[:-1]
-            digits = "".join(ch for ch in inp.text if ch.isdigit())
             self.seed_text = (self.seed_text + digits)[:SEED_DIGITS].lstrip("0")
             return
         if inp.back or inp.pause:

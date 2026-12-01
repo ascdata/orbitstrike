@@ -7,7 +7,8 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
-from typing import Dict, Optional, Tuple
+from types import MappingProxyType
+from typing import Dict, Mapping, Optional, Tuple
 
 from .. import config as C
 from . import threat as T
@@ -24,7 +25,7 @@ class ShipDef:
     weapon_kind: str
     start_modules: Tuple[str, ...]
     speed: float
-    base_stats: Dict[str, float] = field(hash=False)
+    base_stats: Mapping[str, float] = field(hash=False)   # schreibgeschützt, für Änderungen dict() kopieren
     unlock_cost: int
     unlock_rule: Optional[str]   # z. B. "reach_sector_2"; solche Schiffe sind nicht kaufbar
     color: int
@@ -32,7 +33,7 @@ class ShipDef:
 
 def _ship(id: str, name: str, hp: int, weapon: str, modules: Tuple[str, ...], speed: float,
           cost: int, rule: Optional[str], color: int) -> ShipDef:
-    stats = {"crit_chance": BASE_CRIT_CHANCE, "move_speed": speed}
+    stats = MappingProxyType({"crit_chance": BASE_CRIT_CHANCE, "move_speed": speed})
     return ShipDef(id, name, hp, weapon, modules, speed, stats, cost, rule, color)
 
 

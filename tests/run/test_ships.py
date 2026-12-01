@@ -54,3 +54,11 @@ def test_new_run_low_threat_keeps_hp_and_modules_are_copies():
 def test_new_run_clamps_threat():
     assert new_run(1, "starblade", 99).threat == 8
     assert new_run(1, "starblade", -3).threat == 0
+
+
+def test_base_stats_are_read_only():
+    ship = get_ship("ember")
+    with pytest.raises(TypeError):
+        ship.base_stats["move_speed"] = 9.0  # type: ignore[index]
+    new_run(1, "ember", 0)
+    assert get_ship("ember").base_stats["move_speed"] == 1.1
