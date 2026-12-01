@@ -22,6 +22,7 @@ from ..input import InputState
 from ..run import rewards, synergies
 from ..run.items import get_item
 from ..run.rewards import Offer
+from ..run.state import effective_hp, effective_max_hp
 from .base import _StarScene, big_text_center
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -258,7 +259,8 @@ class RewardScene(_StarScene):
         s = self.state
         pyxel.rect(0, 0, C.WIDTH, HEADER_H, C.NAVY)
         pyxel.line(0, HEADER_H, C.WIDTH, HEADER_H, C.DARK_BLUE)
-        pyxel.text(6, 5, f"HP {num(s.hp)}/{num(s.max_hp)}", C.RED)
+        hp, top = effective_hp(s), effective_max_hp(s)   # GLASS CANNON: Gefechtsgrenze zeigen
+        pyxel.text(6, 5, f"HP {num(hp)}/{num(top)}", C.RED)
         pyxel.text(80, 5, f"SCRAP {s.scrap}", C.YELLOW)
         gfx.text_center(5, title, C.CYAN)
         right = f"RKT {s.rockets}  BMB {s.bombs}  {s.weapon_kind.upper()} LV {s.weapon_level}"

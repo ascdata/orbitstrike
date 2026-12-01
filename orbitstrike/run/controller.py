@@ -44,7 +44,7 @@ from .persist import get_event, offer_from_dict, offer_to_dict, shop_from_dict, 
 from .rewards import SOURCES, Offer, apply_offer, roll_draft, skip_draft
 from .rng import rng_for
 from .shop import Shop, generate_shop
-from .state import RunState, clear_run, load_run, save_run
+from .state import RunState, clear_run, effective_max_hp, heal, load_run, save_run
 
 if TYPE_CHECKING:  # pragma: no cover
     from ..world import World
@@ -418,7 +418,7 @@ class RunController:
     def _advance_sector(self) -> None:
         s = self.state
         s.sector += 1
-        s.hp = min(s.max_hp, s.hp + BOSS_HEAL * (s.max_hp - s.hp))
+        heal(s, BOSS_HEAL * max(0.0, effective_max_hp(s) - s.hp))
         s.position = None
         s.visited = []
         s.map_data = None

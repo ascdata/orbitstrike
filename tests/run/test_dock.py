@@ -16,13 +16,15 @@ def test_dock_options_and_apply():
     s = _state(hp=2, max_hp=10, modules=["glass_cannon", "heat_sink"])
     assert dock_options(s) == ["repair", "upgrade_weapon", "remove_module"]
     apply_dock(s, "repair")
-    assert s.hp == 7
+    assert s.hp == 6          # GLASS CANNON: Reparatur endet an den effektiven 6 Max-HP
     apply_dock(s, "repair")
-    assert s.hp == 10
+    assert s.hp == 6
     apply_dock(s, "upgrade_weapon")
     assert s.weapon_level == 2
     apply_dock(s, "remove_module", "glass_cannon")
     assert s.modules == ["heat_sink"]
+    apply_dock(s, "repair")
+    assert s.hp == 10
 
 
 def test_dock_repair_ratio_for_threat():

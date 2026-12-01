@@ -19,6 +19,7 @@ from ..run import dock as D
 from ..run import threat as T
 from ..run.items import get_item
 from ..run.rewards import weapon_max_level
+from ..run.state import effective_max_hp
 from .base import big_text_center
 from .draft import Rect, RewardScene, num, wrap_text
 
@@ -47,14 +48,14 @@ class DockScene(RewardScene):
 
     def repair_amount(self) -> float:
         s = self.state
-        return max(0.0, min(s.max_hp, s.hp + s.max_hp * self.repair_ratio()) - s.hp)
+        return max(0.0, min(effective_max_hp(s), s.hp + s.max_hp * self.repair_ratio()) - s.hp)
 
     def describe(self, choice: str) -> Tuple[List[str], str]:
         """(Beschreibungszeilen, Grund falls nicht verfügbar)."""
         s = self.state
         if choice == "repair":
             pct = int(round(self.repair_ratio() * 100))
-            reason = "" if s.hp < s.max_hp else "HULL IS INTACT"
+            reason = "" if s.hp < effective_max_hp(s) else "HULL IS INTACT"
             return [f"RESTORE {pct}% OF MAX HP", f"+{num(self.repair_amount())} HP NOW"], reason
         if choice == "upgrade_weapon":
             top = weapon_max_level(s.weapon_kind)

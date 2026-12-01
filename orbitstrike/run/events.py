@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from typing import Callable, List, Optional, Set
 
 from .rewards import gain_scrap, weapon_max_level
-from .state import RunState
+from .state import RunState, heal
 
 
 @dataclass
@@ -77,7 +77,7 @@ def _hp_choice(label: str, cost: float, resolve: Callable[[RunState, random.Rand
 
 
 def _heal(state: RunState, amount: float) -> None:
-    state.hp = min(state.max_hp, state.hp + amount)
+    heal(state, amount)
 
 
 def _raise_max_hp(state: RunState, amount: float) -> None:

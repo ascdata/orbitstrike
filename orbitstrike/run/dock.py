@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import List, Optional
 
 from .rewards import weapon_max_level
-from .state import RunState
+from .state import RunState, heal
 
 DOCK_CHOICES = ("repair", "upgrade_weapon", "remove_module")
 
@@ -24,7 +24,7 @@ def apply_dock(state: RunState, choice: str, module_id: Optional[str] = None, re
     if choice not in dock_options(state):
         raise ValueError(f"Dock-Wahl {choice!r} nicht verfügbar")
     if choice == "repair":
-        state.hp = min(state.max_hp, state.hp + state.max_hp * repair_ratio)
+        heal(state, state.max_hp * repair_ratio)
     elif choice == "upgrade_weapon":
         state.weapon_level += 1
     else:

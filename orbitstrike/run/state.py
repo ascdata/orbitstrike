@@ -18,6 +18,33 @@ COUNTER_KEYS = ("kills", "elites", "bosses", "combats", "frames", "scrap_earned"
 STATUSES = ("active", "won", "lost")
 
 
+# GLASS CANNON kürzt die Max-HP nur im Gefecht; RunState.max_hp bleibt ungekürzt
+GLASS_CANNON_ID = "glass_cannon"
+GLASS_HP_FACTOR = 0.6
+
+
+def glass_max_hp(max_hp: float) -> float:
+    """Max-HP unter GLASS CANNON: 60 %, gerundet, mindestens 1."""
+    return float(max(1, round(max_hp * GLASS_HP_FACTOR)))
+
+
+def effective_max_hp(state: "RunState") -> float:
+    """Max-HP, die im Gefecht tatsächlich gelten (GLASS CANNON eingerechnet)."""
+    if GLASS_CANNON_ID in state.modules:
+        return glass_max_hp(state.max_hp)
+    return float(state.max_hp)
+
+
+def effective_hp(state: "RunState") -> float:
+    """HP für Anzeigen, höchstens die effektiven Max-HP."""
+    return min(float(state.hp), effective_max_hp(state))
+
+
+def heal(state: "RunState", amount: float) -> None:
+    """Reparatur bis höchstens zu den effektiven Max-HP. Senkt nie HP, die schon darüber liegen."""
+    state.hp = max(float(state.hp), min(effective_max_hp(state), float(state.hp) + amount))
+
+
 def _default_counters() -> Dict[str, int]:
     return {k: 0 for k in COUNTER_KEYS}
 

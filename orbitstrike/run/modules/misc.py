@@ -9,6 +9,7 @@ import pyxel
 from ... import config as C
 from ...entities import Entity
 from ..items import Module
+from ..state import glass_max_hp
 from ..stats import Modifier
 from . import define, trigger
 from .heat import Shockwave
@@ -25,7 +26,7 @@ class GlassCannon(Module):
         world.stats.add(Modifier("damage", "mul", 1.5, self.id))
         if not world.flags.get("glass_cannon"):
             p = world.player
-            p.max_hp = float(max(1, round(p.max_hp * 0.6)))
+            p.max_hp = glass_max_hp(p.max_hp)
             p.hp = min(p.hp, p.max_hp)
             world.flags["glass_cannon"] = True
 

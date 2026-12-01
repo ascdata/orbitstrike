@@ -29,7 +29,7 @@ from .rewards import (
     weapon_max_level,
     weapon_switch_offer,
 )
-from .state import RunState
+from .state import RunState, effective_max_hp
 
 PRICES: Dict[str, int] = {"common": 40, "rare": 70, "epic": 110, "legendary": 160}
 # Dienste und Waffen haben feste Grundpreise (Spec nennt nur Modulpreise)
@@ -185,7 +185,7 @@ def _blocked(state: RunState, shop: Shop, i: int) -> Optional[str]:
         return "MAX LEVEL"
     if offer.kind == "weapon_switch" and offer.weapon_kind == state.weapon_kind:
         return "OWNED"
-    if offer.kind == "repair" and state.hp >= state.max_hp:
+    if offer.kind == "repair" and state.hp >= effective_max_hp(state):
         return "FULL HP"
     return None
 

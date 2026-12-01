@@ -14,7 +14,7 @@ from typing import Dict, List, Optional, Sequence, Set, Tuple
 
 from . import synergies
 from .items import RARITIES, ItemDef, all_items, run_effect
-from .state import RunState
+from .state import RunState, heal
 
 OFFER_KINDS = ("module", "weapon_level", "weapon_switch", "stat", "repair", "rockets", "bomb")
 SOURCES = ("combat", "elite", "boss", "treasure")
@@ -259,8 +259,7 @@ def apply_offer(state: RunState, offer: Offer) -> None:
         elif key == "bombs":
             state.bombs += int(value)
     elif kind == "repair":
-        amount = offer.stat[1] if offer.stat else REPAIR_HP
-        state.hp = min(state.max_hp, state.hp + amount)
+        heal(state, offer.stat[1] if offer.stat else REPAIR_HP)
     elif kind == "rockets":
         state.rockets += int(offer.stat[1]) if offer.stat else ROCKET_PACK
     elif kind == "bomb":

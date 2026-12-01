@@ -18,6 +18,7 @@ from .. import config as C
 from .. import gfx
 from ..input import InputState
 from ..run.mapgen import MapNode
+from ..run.state import effective_hp, effective_max_hp
 from .base import Menu, _StarScene, big_text_center
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -263,7 +264,8 @@ class MapScene(_StarScene):
         sector = self.controller.map.sector
         pyxel.rect(0, 0, C.WIDTH, HEADER_H, C.NAVY)
         pyxel.line(0, HEADER_H, C.WIDTH, HEADER_H, C.DARK_BLUE)
-        pyxel.text(6, 5, f"HP {_num(state.hp)}/{_num(state.max_hp)}", C.RED)
+        # GLASS CANNON: Gefechtsgrenze zeigen, state.max_hp bleibt ungekürzt
+        pyxel.text(6, 5, f"HP {_num(effective_hp(state))}/{_num(effective_max_hp(state))}", C.RED)
         pyxel.text(90, 5, f"SCRAP {state.scrap}", C.YELLOW)
         title = f"SECTOR {sector}  {SECTOR_NAMES.get(sector, '')}".rstrip()
         gfx.text_center(5, title, C.CYAN)
