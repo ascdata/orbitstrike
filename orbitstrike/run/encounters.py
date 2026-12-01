@@ -33,6 +33,15 @@ BIOMES: Dict[int, Dict[str, Any]] = {
 ROWS = 7                     # Reihen der Sternenkarte, der Boss gilt als letzte Reihe
 WAVE_SHARES = (0.28, 0.33, 0.39)   # Budgetanteil je Welle, steigend
 BOSS_PREWAVE_BUDGET = 4      # kurze Vorwelle vor dem Boss: 4 + Sektor
+BUDGET_BASE = 8              # Gefechtsbudget: BASE + PER_SECTOR * Sektor (+ ELITE_BONUS ab Bedrohung 2)
+BUDGET_PER_SECTOR = 4
+BUDGET_ELITE_BONUS = 2
+GROUP_SPACING = (60, 130)    # Frames zwischen zwei Gruppen einer Welle
+MORE_ELITES_CHANCE = 0.35    # Zusatzchance auf ein zweites Elite ab Bedrohung 2
+SECOND_AFFIX_CHANCE = 0.35   # Chance auf ein zweites Affix unter Bedrohung 7
+ENEMY_HP_MULT = 1.0          # Run-eigener HP-Faktor aller Gegner, unabhängig von der Bedrohung
+# Run-eigener HP-Faktor der Bosse je Sektor (Arcade-Grundwerte in bosses.py bleiben unberührt)
+BOSS_HP_MULT: Dict[int, float] = {1: 1.0, 2: 1.0, 3: 1.0}
 MAX_GROUP = {"drifter": 6, "fighter": 7, "diver": 5, "asteroid": 4, "gunship": 2, "minelayer": 1, "shieldbearer": 2}
 
 
@@ -110,7 +119,7 @@ def _build_wave(budget: int, pool: Tuple[str, ...], rng) -> list:
             params.pop("gap", None)  # Linie entsteht gleichzeitig, sonst landen alle in der Mitte
         wave.append([start, kind, count, pattern, params])
         left -= cost * count
-        start += rng.randint(60, 130)
+        start += rng.randint(*GROUP_SPACING)
     return wave
 
 
@@ -125,7 +134,7 @@ def generate_encounter(seed: int, sector: int, node_id: str, kind: str, threat: 
     row = node_row(node_id)
     level = sector - 1 + 0.5 * (row / (ROWS - 1))
     elite_bonus = 1 if T.more_elites(threat) else 0
-    budget = 8 + 4 * sector + 2 * elite_bonus
+    budget = BUDGET_BASE + BUDGET_PER_SECTOR * sector + BUDGET_ELITE_BONUS * elite_bonus
 
     elites: List[Tuple[int, str, Tuple[str, ...]]] = []
     mutator: Optional[str] = None
@@ -141,12 +150,12 @@ def generate_encounter(seed: int, sector: int, node_id: str, kind: str, threat: 
     else:
         if kind == "elite":
             count = 1
-            chance = biome["extra_elite"] + (0.35 if elite_bonus else 0.0)
+            chance = biome["extra_elite"] + (MORE_ELITES_CHANCE if elite_bonus else 0.0)
             if rng.random() < chance:
                 count = 2
             candidates = [k for k in pool if k != "fighter"] or list(pool)
             for _ in range(count):
-                n_aff = 2 if T.elites_two_affixes(threat) or rng.random() < 0.35 else 1
+                n_aff = 2 if T.elites_two_affixes(threat) or rng.random() < SECOND_AFFIX_CHANCE else 1
                 elites.append((rng.randrange(3), rng.choice(candidates), tuple(rng.sample(AFFIXES, n_aff))))
             # Reihenfolge der Spawns: nach Welle sortiert
             elites.sort(key=lambda e: e[0])

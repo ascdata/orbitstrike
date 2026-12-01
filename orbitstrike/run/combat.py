@@ -19,7 +19,7 @@ from ..weapons import make_weapon
 from ..world import World
 from . import threat as T
 from .encounter_director import EncounterDirector
-from .encounters import ENEMY_COST, Encounter
+from .encounters import ENEMY_COST, ENEMY_HP_MULT, Encounter
 from .items import Module, make_module
 from .loadout import apply_loadout
 from .rewards import gain_scrap
@@ -83,7 +83,7 @@ def build_world(state: RunState, encounter: Encounter) -> World:
     world = World(seed=combat_seed(state), director=EncounterDirector(encounter))
     world.scrap_drops = True
     world.flags["damage_events"] = True   # Schadenszahlen und Hit-Stop bei Bosstreffern (nur im Run)
-    world.enemy_hp_mult = T.enemy_hp_mult(state.threat)
+    world.enemy_hp_mult = ENEMY_HP_MULT * T.enemy_hp_mult(state.threat)
     world.enemy_bullet_speed = T.enemy_bullet_speed(state.threat)
     p = world.player
     p.max_hp = float(state.max_hp)
@@ -105,6 +105,17 @@ def lift_darkness(world: World) -> None:
     encounter = getattr(world.director, "encounter", None)
     if encounter is not None and encounter.mutator == "darkness":
         encounter.mutator = None
+
+
+def clear_battlefield(world: World) -> None:
+    """Nach encounter_clear: DARKNESS endet, Restkugeln und Planeten verschwinden.
+
+    Gemeinsam genutzt von RunPlayScene (Siegesbanner ohne Restgefahr) und dem Simulationsbot.
+    """
+    lift_darkness(world)
+    world.enemy_bullets.clear()
+    for e in world.enemies:
+        e.alive = False
 
 
 def harvest(world: World) -> CombatResult:

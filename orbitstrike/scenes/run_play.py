@@ -17,7 +17,7 @@ from .. import config as C
 from .. import gfx
 from ..hud import HudState, draw_hud
 from ..input import InputState
-from ..run.combat import harvest, lift_darkness
+from ..run.combat import clear_battlefield, harvest
 from .base import Menu, Scene, big_text_center
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -133,11 +133,8 @@ class RunPlayScene(Scene):
                 audio.play_music("stage")
             elif name == "encounter_clear" and not self.clear_timer and not w.game_over:
                 self.clear_timer = 1
-                lift_darkness(w)
                 # Siegesbanner ohne Restgefahr: Kugeln und Planeten verschwinden
-                w.enemy_bullets.clear()
-                for e in w.enemies:
-                    e.alive = False
+                clear_battlefield(w)
 
     # ------------------------------------------------------------------ Zeichnen
 

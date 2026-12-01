@@ -17,7 +17,7 @@ from ..bosses import BOSS_IDS, create_boss_by_id
 from ..director import build_group
 from ..entities import Planet
 from .affixes import draw_elite_overlay, make_elite
-from .encounters import Encounter
+from .encounters import BOSS_HP_MULT, Encounter
 from .mutators import HOOK_SOURCE as MUTATOR_SOURCE
 from .mutators import apply_mutator, draw_mutator_overlay
 
@@ -167,14 +167,17 @@ class EncounterDirector:
     def _begin_warning(self, world: "World") -> None:
         self.pending = []
         self.boss_active = True
-        self.next_boss = create_boss_by_id(self.encounter.boss_id or "galaxy",
-                                           extra_phase=self.encounter.boss_extra_phase)
+        self.next_boss = self._make_boss()
         self._set_phase("warning")
         world.emit("boss_warning", name=self.next_boss.title)
 
+    def _make_boss(self) -> "Boss":
+        return create_boss_by_id(self.encounter.boss_id or "galaxy",
+                                 hp_mult=BOSS_HP_MULT.get(self.encounter.sector, 1.0),
+                                 extra_phase=self.encounter.boss_extra_phase)
+
     def _spawn_boss(self, world: "World") -> None:
-        boss = self.next_boss or create_boss_by_id(self.encounter.boss_id or "galaxy",
-                                                   extra_phase=self.encounter.boss_extra_phase)
+        boss = self.next_boss or self._make_boss()
         self.next_boss = None
         world.add_enemy(boss)
         self.boss_spawned = True
