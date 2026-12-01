@@ -139,3 +139,29 @@ Vollständige Übergabeliste in `.superpowers/sdd/2026-11-30-roguelike/wave-1-re
 2. Arcade-Ausbau anspielen (Balance, Lautstärke, Melodien).
 3. Push nach GitHub nicht entschieden.
 4. GitHub Pages aktivieren.
+
+## 2026-12-01 (Welle 2)
+
+### Erledigt
+
+1. Bedrohung aus einer Quelle (0e4c507): Schwellen nur in `threat.py`, Wirkung nur in `encounters.py`; `extra_elite_chance` und `boss_hp_mult` entfernt.
+2. Welle 2 parallel gebaut und gemergt:
+   - Task 10 Controller, Gefechts-Anbindung, Speichern und Fortsetzen, Titelmenü (eed9805, 909e084)
+   - Task 11 Szenen für Draft, Shop, Ereignis, Dock, Icons, Run-HUD (4b0ef61)
+   - Task 12 Schadenszahlen, Banner, neue Sounds, Kodex, Option DAMAGE NUMBERS (5406020)
+3. Gesamtreview Welle 2 mit echtem E2E-Durchlauf (15 Knoten, 4 Resumes): APPROVED mit Nachbesserungen, behoben in 01e6aa9:
+   - Shop speichert nach Kauf und Reroll
+   - Kartenmenü (ESC): RESUME, TITLE, ABANDON RUN
+   - Integrationstest mit echtem Controller und echten Szenen
+   - Run-HUD ohne Arcade-Score; ABANDON bucht das laufende Gefecht; kaputte run.json wird gelöscht
+   - Musik aus `run/` in die Szenen verlegt; RNG für Reroll und Ereignis nur aus dem Controller
+   - Rückfrage vor dem Überschreiben eines aktiven Runs
+4. Festlegungen: Tagesrun-Score 100 je Knoten, 500 je Boss, 25 je Elite, 1 je Kill, 2000 für den Sieg. ANOMALY gibt zwei Drafts. DARKNESS endet mit dem Siegesbanner.
+
+Prüfstand: 653 Tests grün, ruff sauber, Rauchtest Arcade und `--run` offscreen ok.
+
+### Offen
+
+1. Hand-Anspieltest durch den Nutzer: ein Sektor im Run-Modus (Plan, Ende Welle 2).
+2. Danach Welle 3: Task 13 (Simulationsbot und Balance, inkl. GLASS-CANNON-Anzeige der HP und Balance-Punkte aus `wave-1-review.md`), dann Task 14 (Doku, Hilfe, Gesamtreview).
+3. Arcade-Ausbau anspielen, Push nach GitHub, GitHub Pages: unverändert offen.
