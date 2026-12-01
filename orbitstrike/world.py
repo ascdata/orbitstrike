@@ -11,7 +11,7 @@ from . import config as C
 from . import powerups
 from .background import Starfield
 from .director import Director
-from .entities import Boss, Bullet, Enemy, Entity, Explosion, FloatingText, Particle, Player, Rocket
+from .entities import Boss, Bullet, Enemy, Entity, Explosion, FloatingText, Particle, Planet, Player, Rocket
 from .input import InputState
 from .run.hooks import HookBus
 from .run.stats import StatBlock
@@ -205,18 +205,24 @@ class World:
         if crit and mult < 1.0:
             mult = 1.0  # Krits ignorieren Panzerung
         damage *= mult * self.enemy_damage_mult
+        hp_before = enemy.hp
         ratio_before = enemy.hp / enemy.max_hp if enemy.max_hp else 0.0
         enemy.hit(self, damage)
         self.emit("enemy_hit", boss=enemy.is_boss)
         if crit:
             self.emit("crit", x=enemy.x, y=enemy.y, amount=damage)
-        if self.flags.get("damage_events"):
-            self.emit("damage", x=enemy.x, y=enemy.y, amount=damage, crit=crit)
+        dealt = hp_before - enemy.hp   # Festung und Türme ignorieren oder kappen Treffer
+        if self.flags.get("damage_events") and dealt > 0:
+            self.emit("damage", x=enemy.x, y=enemy.y, amount=dealt, crit=crit)
             if enemy.is_boss and enemy.hp > 0 and enemy.max_hp and ratio_before >= 0.1 > enemy.hp / enemy.max_hp:
                 self.request_hitstop(3)
         if enemy.hp <= 0:
             enemy.alive = False
-            self.kills += 1
+            # Im Run (scrap_drops) zählen Bossteile und Drohnen nicht als Abschuss und geben keinen
+            # Schrott, sonst ließe sich beim Schwarm-Boss beliebig farmen. Planeten geben keinen Schrott.
+            spawned_by_boss = self.scrap_drops and getattr(enemy, "boss_part", False)
+            if not spawned_by_boss:
+                self.kills += 1
             if enemy.elite:
                 self.elite_kills += 1
                 if crit:
@@ -232,7 +238,7 @@ class World:
                 self.add_effect(FloatingText(enemy.x, enemy.y, f"+{gained}", C.YELLOW))
             enemy.on_death(self)
             powerups.maybe_drop(self, enemy)
-            if self.scrap_drops:
+            if self.scrap_drops and not spawned_by_boss and not isinstance(enemy, Planet):
                 powerups.drop_scrap(self, enemy)
             self.emit("boss_defeated" if enemy.is_boss else "enemy_killed", name=enemy.name, score=gained)
             self.hooks.call("enemy_killed", self, enemy=enemy, source=source)

@@ -39,6 +39,15 @@ class SettingsScene(_StarScene):
         # Jede Spielszene mit eigener World zählt, also auch eine spätere Run-Spielszene
         return getattr(self.back_to, "world", None) is not None
 
+    @property
+    def footer(self) -> str:
+        """Zweite Hinweiszeile. Runs lesen die Schwierigkeit nie, dort zählt die Bedrohungsstufe."""
+        if not self.in_game:
+            return "EASY: MORE HP   HARD: LESS HP, TOUGHER ENEMIES"
+        if getattr(self.back_to, "controller", None) is not None:
+            return "RUNS USE THREAT LEVELS, NOT DIFFICULTY"
+        return "DIFFICULTY APPLIES TO THE NEXT RUN"
+
     def _leave(self) -> None:
         from .title import TitleScene
 
@@ -93,7 +102,4 @@ class SettingsScene(_StarScene):
         self.menu.draw()
         hint = "LEFT/RIGHT OR ENTER TO CHANGE   ESC TO GO BACK"
         gfx.text_center(260, hint, C.GRAY)
-        if self.in_game:
-            gfx.text_center(274, "DIFFICULTY APPLIES TO THE NEXT RUN", C.LIGHT_BLUE)
-        else:
-            gfx.text_center(274, "EASY: MORE HP   HARD: LESS HP, TOUGHER ENEMIES", C.LIGHT_BLUE)
+        gfx.text_center(274, self.footer, C.LIGHT_BLUE)

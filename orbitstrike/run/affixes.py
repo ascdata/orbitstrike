@@ -87,7 +87,7 @@ def make_elite(enemy: "Enemy", affixes: Tuple[str, ...], world: "World") -> None
                     other.ward = 1
                     warded[other.id] = (other, w.frame)
         if "regenerating" in affixes and enemy.hp < enemy.max_hp:
-            enemy.hp = min(enemy.max_hp, enemy.hp + enemy.max_hp * REGEN_PER_SECOND / 60.0)
+            enemy.hp = min(enemy.max_hp, enemy.hp + enemy.max_hp * REGEN_PER_SECOND / C.FPS)
 
     def on_killed(w: "World", enemy: "Enemy" = None, **kw) -> None:  # type: ignore[assignment]
         if enemy is not target:

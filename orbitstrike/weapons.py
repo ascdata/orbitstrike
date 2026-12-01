@@ -149,8 +149,16 @@ class Weapon:
         if firing and not self.overheated and self.cooldown <= 0:
             first = len(world.volley)
             self.fire(world, player)
+            rate = max(0.05, stats.get("fire_rate"))
+            if rate > 1.0 and self.fire_delay <= 1:
+                # Schon eine Salve je Frame: mehr Feuerrate geht nicht, also wird der Überschuss
+                # zu mehr Schaden je Schuss (vor den Kopien, damit diese ihn erben)
+                for b in world.volley[first:]:
+                    if hasattr(b, "damage"):
+                        b.damage *= rate  # type: ignore[attr-defined]
+                rate = 1.0
             self._extra_projectiles(world, first, int(stats.get("extra_projectiles")))
-            self.cooldown += self.fire_delay / max(0.05, stats.get("fire_rate"))
+            self.cooldown += self.fire_delay / rate
             if not overdrive:
                 self.heat += self.shot_heat() * stats.get("heat_gen")
             if self.heat >= self.max_heat:

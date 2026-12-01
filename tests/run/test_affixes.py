@@ -83,8 +83,8 @@ def test_each_affix_has_effect(affix):
         assert len(w.enemy_bullets) == 10
     elif affix == "regenerating":
         e.hp = e.max_hp / 2
-        step(w, 60)
-        assert e.hp == pytest.approx(e.max_hp * 0.52, rel=0.02)
+        step(w, 60)  # zwei Sekunden bei C.FPS 30
+        assert e.hp == pytest.approx(e.max_hp * 0.54, rel=0.02)
 
 
 def test_affix_hooks_removed_on_death():

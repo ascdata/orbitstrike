@@ -43,6 +43,8 @@ from .mapgen import SectorMap, generate_map
 from .persist import get_event, offer_from_dict, offer_to_dict, shop_from_dict, shop_to_dict
 from .rewards import SOURCES, Offer, apply_offer, roll_draft, skip_draft
 from .rng import rng_for
+from ..weapons import WEAPON_KINDS
+from .ships import SHIP_IDS
 from .shop import Shop, generate_shop
 from .state import RunState, clear_run, effective_max_hp, heal, load_run, save_run
 
@@ -189,7 +191,11 @@ class RunController:
             self._open_dock()
 
     def _check_pending(self) -> None:
-        """Kaputtes pending wirft einen der BROKEN-Fehler."""
+        """Kaputtes pending, unbekanntes Schiff oder unbekannte Waffe wirft einen der BROKEN-Fehler."""
+        if self.state.ship_id not in SHIP_IDS:
+            raise ValueError(f"unbekanntes Schiff {self.state.ship_id!r}")
+        if self.state.weapon_kind not in WEAPON_KINDS:
+            raise ValueError(f"unbekannte Waffe {self.state.weapon_kind!r}")
         p = self.state.pending
         if p is None:
             return

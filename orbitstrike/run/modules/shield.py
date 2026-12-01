@@ -83,18 +83,20 @@ class GrazeCore(Module):
 
 
 class EmergencyField(Module):
-    """Einmal je Gefecht: unter 30 % HP oder bei tödlichem Treffer 3 s unverwundbar, Kugeln weg."""
+    """Einmal je Gefecht: beim Fall unter 30 % HP oder bei tödlichem Treffer 3 s unverwundbar, Kugeln weg."""
 
     INVULN = 3 * C.FPS
 
     def attach(self, world: "World") -> None:
         self.used = False
+        self.prev_hp = world.player.hp
         world.hooks.on("combat_start", self._reset, self.id)
         world.hooks.on("tick", self._tick, self.id)
         world.hooks.on("player_dying", self._dying, self.id)
 
     def _reset(self, world: "World", **kw: Any) -> None:
         self.used = False
+        self.prev_hp = world.player.hp
 
     def _activate(self, world: "World") -> None:
         self.used = True
@@ -106,8 +108,14 @@ class EmergencyField(Module):
         trigger(world, self.id)
 
     def _tick(self, world: "World", **kw: Any) -> None:
+        # Nur beim Übergang unter die Schwelle: wer schon angeschlagen ins Gefecht geht,
+        # behält das Feld für den tödlichen Treffer
         p = world.player
-        if not self.used and p.alive and 0 < p.hp < p.max_hp * 0.3:
+        limit = p.max_hp * 0.3
+        prev, self.prev_hp = self.prev_hp, p.hp
+        if self.used or not p.alive:
+            return
+        if prev >= limit and 0 < p.hp < limit:
             self._activate(world)
 
     def _dying(self, hp: float, world: "World", **kw: Any) -> float:

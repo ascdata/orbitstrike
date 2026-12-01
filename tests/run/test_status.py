@@ -96,7 +96,8 @@ def test_scrap_drop_and_collect():
     w = quiet_world()
     w.scrap_drops = True
     w.stats.add(Modifier("scrap_gain", "mul", 1.5, "t"))
-    e = Planet(w.player.x, 100, C.ORANGE)
+    e = Drifter(w.player.x, 100)   # Planeten geben im Run keinen Schrott
+    e.score_value = 1
     e.elite = True
     w.add_enemy(e)
     w.damage_enemy(e, 5)

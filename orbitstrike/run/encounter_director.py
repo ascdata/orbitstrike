@@ -146,9 +146,9 @@ class EncounterDirector:
         self._set_phase("wave")
         world.emit("wave_start", wave=number, stage=self.stage)
 
-    def _run_wave(self, world: "World") -> None:
-        self.wave_timer += 1
-        while self.pending and self.pending[0][0] <= self.wave_timer:
+    def _spawn_due(self, world: "World", until: int) -> None:
+        """Alle Gruppen der Warteschlange spawnen, deren Frame höchstens until ist."""
+        while self.pending and self.pending[0][0] <= until:
             _, kind, count, pattern, params, affixes = self.pending.pop(0)
             for e in build_group(kind, count, pattern, params, self.level, world.rng):
                 world.add_enemy(e)
@@ -156,12 +156,16 @@ class EncounterDirector:
                 if affixes:
                     make_elite(e, affixes, world)
                     world.emit("elite_spawn", name=e.name, affixes=affixes, x=e.x, y=e.y)
+
+    def _run_wave(self, world: "World") -> None:
+        self.wave_timer += 1
+        self._spawn_due(world, self.wave_timer)
         self.wave_enemies = [e for e in self.wave_enemies if e.alive]
         if self.wave_timer >= WAVE_TIMEOUT or (not self.pending and len(self.wave_enemies) <= WAVE_LEFT):
             if self.pending:
-                # Zeitgrenze: Rest der Welle sofort nachschieben, damit nichts verloren geht
-                self.wave_timer = max(self.wave_timer, self.pending[-1][0])
-                self._run_wave(world)
+                # Zeitgrenze: Rest der Welle sofort nachschieben, damit nichts verloren geht.
+                # Ohne Rekursion, sonst startet die nächste Welle doppelt
+                self._spawn_due(world, self.pending[-1][0])
             self._start_wave(world, self.wave + 1)
 
     def _begin_warning(self, world: "World") -> None:
