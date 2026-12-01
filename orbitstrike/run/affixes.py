@@ -11,7 +11,7 @@ import math
 from typing import TYPE_CHECKING, Dict, Tuple
 
 from .. import config as C
-from ..entities import Bullet
+from ..entities import Bullet, Planet
 
 if TYPE_CHECKING:  # pragma: no cover
     from ..entities import Enemy
@@ -33,6 +33,7 @@ ARMOR_MULT = 0.6             # ARMORED: 40 % weniger Schaden, Krits voll (World.
 SWIFT_TEMPO = 1.6            # SWIFT: +60 % Tempo und damit Feuerrate
 SPLIT_COUNT = 2
 SPLIT_HP = 0.3               # SPLITTING: Kopien mit 30 % der Elite-HP
+SPLIT_CLEARANCE = 6          # Mindestabstand der Kopien zum Spieler über die Radien hinaus
 WARD_RADIUS = 60             # WARDING: Nachbarn in diesem Radius bekommen ein Schild
 WARD_RECHARGE = 180          # Frames, bis ein Nachbar nach verbrauchtem Schild ein neues bekommt
 VENGEFUL_BULLETS = 10
@@ -60,24 +61,31 @@ def make_elite(enemy: "Enemy", affixes: Tuple[str, ...], world: "World") -> None
         enemy.tempo = enemy.tempo * SWIFT_TEMPO
 
     source = hook_source(enemy)
-    warded: Dict[int, int] = {}   # Nachbar-ID -> Frame der letzten Schildvergabe
+    # Nachbar-ID -> (Nachbar, Frame der letzten Schildvergabe). Der Nachbar steht mit drin,
+    # damit tote Einträge erkannt werden und eine wiederverwendete id() nicht in der Abklingzeit hängt.
+    warded: Dict[int, Tuple["Enemy", int]] = {}
 
     def on_tick(w: "World", **kw) -> None:
         if not enemy.alive:
             # aus dem Bild geflogen oder anders entfernt, ohne Abschuss
             w.hooks.off_source(source)
+            warded.clear()
             return
         if "warding" in affixes:
+            for key in [k for k, (o, _) in warded.items() if not o.alive]:
+                del warded[key]
             r2 = WARD_RADIUS * WARD_RADIUS
             for other in w.enemies:
                 if other is enemy or not other.alive or other.is_boss or other.ward > 0:
                     continue
+                if isinstance(other, Planet):
+                    continue  # Planeten sind Hintergrund, kein Schild
                 if (other.x - enemy.x) ** 2 + (other.y - enemy.y) ** 2 > r2:
                     continue
-                last = warded.get(other.id)
-                if last is None or w.frame - last >= WARD_RECHARGE:
+                entry = warded.get(other.id)
+                if entry is None or entry[0] is not other or w.frame - entry[1] >= WARD_RECHARGE:
                     other.ward = 1
-                    warded[other.id] = w.frame
+                    warded[other.id] = (other, w.frame)
         if "regenerating" in affixes and enemy.hp < enemy.max_hp:
             enemy.hp = min(enemy.max_hp, enemy.hp + enemy.max_hp * REGEN_PER_SECOND / 60.0)
 
@@ -85,6 +93,7 @@ def make_elite(enemy: "Enemy", affixes: Tuple[str, ...], world: "World") -> None
         if enemy is not target:
             return
         w.hooks.off_source(source)
+        warded.clear()
         if "vengeful" in affixes:
             _vengeful_ring(w, target)
         if "splitting" in affixes:
@@ -120,10 +129,26 @@ def _split(world: "World", enemy: "Enemy") -> None:
         twin.flash = 0
         twin.burn_tick = 0
         twin.x = enemy.x + side * (enemy.radius + 2)
+        _away_from_player(world, twin)
         world.add_enemy(twin)
         # add_enemy hat den Bedrohungsfaktor erneut angewendet, der steckt aber schon in max_hp
         twin.max_hp = hp
         twin.hp = hp
+
+
+def _away_from_player(world: "World", twin: "Enemy") -> None:
+    """Kopie aus dem Spieler herausschieben. Nach einem Rammen lägen die Kopien sonst im Spieler
+    und stürben in derselben Kontaktprüfung sofort mit."""
+    p = world.player
+    dx, dy = twin.x - p.x, twin.y - p.y
+    dist = math.hypot(dx, dy)
+    need = p.radius + twin.radius + SPLIT_CLEARANCE
+    if dist >= need:
+        return
+    if dist < 1e-6:
+        dx, dy, dist = 0.0, -1.0, 1.0   # genau auf dem Spieler: nach oben ausweichen
+    twin.x = p.x + dx / dist * need
+    twin.y = p.y + dy / dist * need
 
 
 def draw_elite_overlay(enemy: "Enemy") -> None:  # pragma: no cover

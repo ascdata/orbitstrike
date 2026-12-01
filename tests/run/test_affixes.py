@@ -128,3 +128,28 @@ def test_arcade_world_has_no_affix_hooks():
         w.update(InputState())
     assert not [s for s in sources(w) if s.startswith("affix_")]
     assert not any(e.elite for e in w.enemies)
+
+
+def test_split_copies_survive_ramming():
+    w = arena()
+    e = spawn(w, Drifter, x=w.player.x, y=w.player.y)
+    make_elite(e, ("splitting",), w)
+    step(w, 1)  # Kontakt: Elite stirbt durch Rammen
+    assert not e.alive
+    copies = [x for x in w.enemies if x.alive and isinstance(x, Drifter)]
+    assert len(copies) == 2
+    for c in copies:
+        assert not c.collides(w.player)
+
+
+def test_warding_skips_planets():
+    from orbitstrike import config as C
+    from orbitstrike.entities import Planet
+
+    w = arena()
+    e = spawn(w)
+    make_elite(e, ("warding",), w)
+    planet = Planet(e.x + 20, e.y, C.ORANGE, radius=8, speed=0.0)
+    w.add_enemy(planet)
+    step(w, 1)
+    assert planet.ward == 0

@@ -107,8 +107,9 @@ class EncounterDirector:
         self.phase_timer = 0
 
     def _start(self, world: "World") -> None:
-        world.enemy_hp_mult = self.hp_mult
-        world.enemy_bullet_speed = self.bullet_speed
+        # multiplizieren: Bedrohungswerte, die schon auf der World stehen, bleiben erhalten
+        world.enemy_hp_mult *= self.hp_mult
+        world.enemy_bullet_speed *= self.bullet_speed
         apply_mutator(world, self.encounter.mutator)
         starfield = getattr(world, "starfield", None)
         if starfield is not None and hasattr(starfield, "set_theme"):

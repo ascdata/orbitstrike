@@ -257,3 +257,33 @@ def test_elites_spawn_as_elites():
     assert len(elites) == len(enc.elites)
     for e, (_, kind, affixes) in zip(elites, enc.elites):
         assert e.name == kind and e.affixes == affixes
+
+
+def test_director_multiplies_threat_values_on_world():
+    enc = generate_encounter(3, 1, "r2c1", "combat", 0)
+    w = World(seed=3, director=EncounterDirector(enc))
+    w.enemy_hp_mult = 1.5
+    w.enemy_bullet_speed = 1.2
+    w.update(InputState())
+    assert w.enemy_hp_mult == pytest.approx(1.5) and w.enemy_bullet_speed == pytest.approx(1.2)
+    w = World(seed=3, director=EncounterDirector(enc, hp_mult=2.0, bullet_speed=1.5))
+    w.enemy_hp_mult = 1.5
+    w.enemy_bullet_speed = 1.2
+    w.update(InputState())
+    assert w.enemy_hp_mult == pytest.approx(3.0) and w.enemy_bullet_speed == pytest.approx(1.8)
+
+
+def test_mutator_hooks_removed_at_encounter_end():
+    enc = generate_encounter(5, 1, "r4c1", "anomaly", 0)
+    enc.mutator = "bullet_rain"
+    w = World(seed=5, director=EncounterDirector(enc))
+    w.update(InputState())
+    assert "mutator" in {s for entries in w.hooks._hooks.values() for s, _ in entries}
+    _run_to_end(w)
+    assert w.director.finished
+    assert "mutator" not in {s for entries in w.hooks._hooks.values() for s, _ in entries}
+    w.enemy_bullets.clear()
+    for _ in range(200):
+        w.player.invuln = 99
+        w.update(InputState())
+    assert not w.enemy_bullets
