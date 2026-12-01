@@ -79,11 +79,11 @@ HEAT: Überhitzen sperrt nur 1 s statt bis Hitze 0. KINETIC: +1 Durchschlag. ROC
 | Schiff | HP | Waffe | Startmodul | Freischaltung |
 |---|---|---|---|---|
 | STARBLADE | 10 | Blaster | keins | Start |
-| EMBER | 9 | Spread | THERMAL CORE | 300 Staub |
+| EMBER | 11 | Spread | THERMAL CORE | 300 Staub |
 | WARDEN | 13 | Laser | CAPACITOR | 500 Staub |
 | HIVE | 8 | Swarm | WINGMAN | Sektor 2 erreichen |
 
-Tempo: EMBER 1.1, WARDEN 0.85, sonst 1.0.
+Tempo: EMBER 1.1, WARDEN 0.85, sonst 1.0. EMBER zusätzlich Kugeltempo x2.2 und Schaden x1.2 (Balance 2026-12-01, vorher 9 HP ohne Boni).
 
 ## Meta-Progression
 

@@ -11,7 +11,7 @@ def test_four_ships_from_spec():
     table = {s.id: (s.hp, s.weapon_kind, s.start_modules, s.speed) for s in SHIPS}
     assert table == {
         "starblade": (10, "blaster", (), 1.0),
-        "ember": (9, "spread", ("thermal_core",), 1.1),
+        "ember": (11, "spread", ("thermal_core",), 1.1),
         "warden": (13, "laser", ("capacitor",), 0.85),
         "hive": (8, "swarm", ("wingman",), 1.0),
     }
@@ -46,7 +46,7 @@ def test_new_run_applies_ship_and_threat():
 
 def test_new_run_low_threat_keeps_hp_and_modules_are_copies():
     a = new_run(5, "ember", 5, daily=True)
-    assert a.max_hp == 9 and a.daily and a.modules == ["thermal_core"]
+    assert a.max_hp == 11 and a.daily and a.modules == ["thermal_core"]
     a.modules.append("x")
     assert new_run(5, "ember", 5).modules == ["thermal_core"]
 
@@ -62,3 +62,12 @@ def test_base_stats_are_read_only():
         ship.base_stats["move_speed"] = 9.0  # type: ignore[index]
     new_run(1, "ember", 0)
     assert get_ship("ember").base_stats["move_speed"] == 1.1
+
+
+def test_ember_extra_stats_reach_combat_base():
+    # Spread hat kurze Reichweite: EMBER bekommt schnellere Kugeln und mehr Schaden
+    from orbitstrike.run.stats import combine_base
+
+    base = combine_base(get_ship("ember").base_stats)
+    assert base["projectile_speed"] == 2.2 and base["damage"] == 1.2
+    assert combine_base(get_ship("starblade").base_stats)["damage"] == 1.0

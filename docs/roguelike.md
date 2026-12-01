@@ -86,11 +86,11 @@ marker:
 | Ship | HP, weapon, start module | Unlock |
 |---|---|---|
 | STARBLADE | 10, blaster, none | Start |
-| EMBER | 9, spread, THERMAL CORE | 300 stardust |
+| EMBER | 11, spread, THERMAL CORE | 300 stardust |
 | WARDEN | 13, laser, CAPACITOR | 500 stardust |
 | HIVE | 8, swarm, WINGMAN | Reach sector 2 |
 
-EMBER is 10 % faster, WARDEN 15 % slower.
+EMBER is 10 % faster and its spread shots fly further and hit 20 % harder. WARDEN is 15 % slower.
 
 ## Stardust and the hangar
 

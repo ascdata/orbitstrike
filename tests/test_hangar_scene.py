@@ -71,7 +71,7 @@ def test_hangar_starts_run_with_selected_ship_threat_and_seed():
     app.step(InputState(confirm=True))
     (state,) = app.started
     assert (state.seed, state.ship_id, state.threat, state.daily) == (42, "ember", 2, False)
-    assert state.max_hp == 9 and state.modules == ["thermal_core"]
+    assert state.max_hp == 11 and state.modules == ["thermal_core"]
 
 
 def test_hangar_locked_ship_cannot_start():

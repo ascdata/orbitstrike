@@ -32,14 +32,20 @@ class ShipDef:
 
 
 def _ship(id: str, name: str, hp: int, weapon: str, modules: Tuple[str, ...], speed: float,
-          cost: int, rule: Optional[str], color: int) -> ShipDef:
-    stats = MappingProxyType({"crit_chance": BASE_CRIT_CHANCE, "move_speed": speed})
+          cost: int, rule: Optional[str], color: int,
+          extra: Optional[Mapping[str, float]] = None) -> ShipDef:
+    stats = MappingProxyType({"crit_chance": BASE_CRIT_CHANCE, "move_speed": speed, **(extra or {})})
     return ShipDef(id, name, hp, weapon, modules, speed, stats, cost, rule, color)
 
 
+# EMBER: Spread trifft nur aus der Nähe, deshalb mehr Rumpf und Schaden (Balance 2026-12-01)
+EMBER_HP = 11
+EMBER_EXTRA: Mapping[str, float] = {"projectile_speed": 2.2, "damage": 1.2}
+
 SHIPS: Tuple[ShipDef, ...] = (
     _ship("starblade", "STARBLADE", 10, "blaster", (), 1.0, 0, None, C.YELLOW),
-    _ship("ember", "EMBER", 9, "spread", ("thermal_core",), 1.1, 300, None, C.ORANGE),
+    _ship("ember", "EMBER", EMBER_HP, "spread", ("thermal_core",), 1.1, 300, None, C.ORANGE,
+          EMBER_EXTRA),
     _ship("warden", "WARDEN", 13, "laser", ("capacitor",), 0.85, 500, None, C.LIGHT_BLUE),
     _ship("hive", "HIVE", 8, "swarm", ("wingman",), 1.0, 0, "reach_sector_2", C.LIME),
 )
