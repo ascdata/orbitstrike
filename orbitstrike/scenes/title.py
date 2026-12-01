@@ -16,6 +16,17 @@ if TYPE_CHECKING:  # pragma: no cover
     from ..app import App
 
 
+def _codex_scene() -> Optional[type]:
+    """CodexScene aus Task 12, solange sie fehlt None."""
+    import importlib
+
+    try:
+        module = importlib.import_module("orbitstrike.scenes.codex")
+    except ImportError:
+        return None
+    return getattr(module, "CodexScene", None)
+
+
 class TitleScene(_StarScene):
     # CONTINUE RUN erscheint nur, wenn ein gespeicherter Run existiert
     ITEMS = ("NEW RUN", "CONTINUE RUN", "DAILY RUN", "ARCADE", "HIGHSCORES", "SETTINGS", "HOW TO PLAY", "QUIT")
@@ -26,7 +37,9 @@ class TitleScene(_StarScene):
 
         has_run = load_run() is not None
         self.items = [i for i in self.ITEMS if i != "CONTINUE RUN" or has_run]
-        self.menu = Menu(self.items, 178, spacing=14)
+        if _codex_scene() is not None:
+            self.items.insert(self.items.index("HIGHSCORES"), "CODEX")
+        self.menu = Menu(self.items, 172, spacing=13)
         self.idle = 0
         self._mouse: Tuple[Optional[float], Optional[float]] = (None, None)
         self._music = False
@@ -75,6 +88,10 @@ class TitleScene(_StarScene):
             self._start_daily()
         elif choice == "ARCADE":
             self.app.change(PlayScene(self.app))
+        elif choice == "CODEX":
+            codex = _codex_scene()
+            if codex is not None:
+                self.app.change(codex(self.app, back_to=self))
         elif choice == "HIGHSCORES":
             self.app.change(HighscoreScene(self.app, back_to=self))
         elif choice == "SETTINGS":

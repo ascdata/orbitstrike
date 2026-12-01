@@ -44,10 +44,11 @@ class FakeScene:
 
     created = []
 
-    def __init__(self, app, controller, *args) -> None:
+    def __init__(self, app, controller, *args, **kwargs) -> None:
         self.app = app
         self.controller = controller
         self.args = args
+        self.kwargs = kwargs
         FakeScene.created.append(self)
 
     def enter(self) -> None:
@@ -353,7 +354,12 @@ def test_shop_reroll_rng_is_fixed_per_reroll():
     ctrl.scene_overrides = {"shop": FakeScene}
     jump_to(ctrl, "shop")
     shop = app.scene.args[0]
+    from orbitstrike.run.rng import rng_for
+
+    s = ctrl.state
     assert ctrl.reroll_rng(shop).random() == ctrl.reroll_rng(shop).random()
+    # gleicher Schlüssel wie ShopScene aus Task 11
+    assert ctrl.reroll_rng(shop).random() == rng_for(s.seed, "shop_reroll", s.sector, s.position, 0).random()
     shop.rerolls += 1
     assert ctrl.reroll_rng(shop).random() != ctrl.reroll_rng(Shop([], [], 0)).random()
 
@@ -504,3 +510,95 @@ def test_title_menu_new_run_opens_hangar_and_continue_only_with_save():
     save_run(new_run(1, "starblade", 0))
     title = TitleScene(app)
     assert title.items[1] == "CONTINUE RUN"
+
+
+# ---------------------------------------------------------------------- Szenen wenden selbst an
+
+
+class ApplyingDraft(FakeScene):
+    """Wie DraftScene aus Task 11: wendet Angebot 0 selbst an und meldet dann nur den Abschluss."""
+
+    def __init__(self, app, controller, offers) -> None:
+        super().__init__(app, controller, offers)
+        from orbitstrike.run.rewards import apply_offer
+
+        self.before = controller.state.to_dict()
+        apply_offer(controller.state, offers[0])
+        self.after = controller.state.to_dict()
+
+
+def test_scene_callbacks_do_not_apply_choice_twice():
+    app, ctrl = start(seed=4, auto=False)
+    ctrl.scene_overrides = {"draft": ApplyingDraft}
+    ctrl.choose_node(first_choice(ctrl))
+    finish_combat(app, ctrl)
+    scene = app.scene
+    assert isinstance(scene, ApplyingDraft)
+    ctrl.draft_done()
+    state = ctrl.state.to_dict()
+    for key in ("modules", "weapon_level", "weapon_kind", "bonus_stats", "max_hp", "hp", "rockets", "bombs",
+                "scrap", "draft_pity"):
+        assert state[key] == scene.after[key], key
+
+
+def test_shop_purchase_by_scene_is_booked_once():
+    from orbitstrike.run.shop import buy
+
+    app, ctrl = start(seed=seed_with("shop"), auto=False)
+    ctrl.scene_overrides = {"shop": FakeScene}
+    ctrl.state.scrap = 500
+    jump_to(ctrl, "shop")
+    shop = app.scene.args[0]
+    assert buy(ctrl.state, shop, len(shop.offers) - 1)   # Bombe
+    scrap, bombs = ctrl.state.scrap, ctrl.state.bombs
+    ctrl.shop_done()
+    assert (ctrl.state.scrap, ctrl.state.bombs) == (scrap, bombs)
+    assert load_run().scrap == scrap
+
+
+def test_event_scene_gets_fixed_rng_and_resolved_outcome_only_routes():
+    from orbitstrike.run.events import resolve_choice
+    from orbitstrike.run.rng import rng_for
+
+    app, ctrl = start(seed=seed_with("event"), auto=False)
+    ctrl.scene_overrides = {"event": FakeScene}
+    jump_to(ctrl, "event")
+    scene = app.scene
+    event = scene.args[0]
+    s = ctrl.state
+    rng = scene.kwargs["rng"]
+    assert rng.random() == rng_for(s.seed, "event", s.sector, s.position, event.id).random()
+    choice = [c for c in event.choices if c.available(s)][-1]
+    outcome = resolve_choice(s, choice, ctrl.event_rng(event))
+    snapshot = s.to_dict()
+    outcome.draft = None
+    outcome.combat = None
+    ctrl.event_done(outcome)
+    after = ctrl.state.to_dict()
+    for key in ("scrap", "hp", "max_hp", "modules", "rockets", "bombs", "weapon_level"):
+        assert after[key] == snapshot[key], key
+    assert ctrl.state.pending is None
+
+
+def test_dock_scene_applies_itself():
+    from orbitstrike.run.dock import apply_dock
+
+    app, ctrl = start(auto=False)
+    ctrl.scene_overrides = {"dock": FakeScene}
+    ctrl.state.hp = 2.0
+    jump_to(ctrl, "dock")
+    assert isinstance(app.scene, FakeScene)
+    apply_dock(ctrl.state, "repair", repair_ratio=0.5)
+    hp = ctrl.state.hp
+    ctrl.dock_done()
+    assert ctrl.state.hp == hp and isinstance(app.scene, MapScene)
+
+
+def test_combat_scrap_booked_only_after_combat():
+    app, ctrl = start()
+    ctrl.choose_node(first_choice(ctrl))
+    world = app.scene.world
+    world.scrap = 9
+    assert ctrl.state.scrap == 0
+    finish_combat(app, ctrl)
+    assert ctrl.state.scrap >= 9 + 15
