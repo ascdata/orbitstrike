@@ -17,7 +17,10 @@ nicht neu aufgelöst.
 
 Szenen aus Task 11 (Draft, Shop, Ereignis, Dock) werden per Import mit Rückfall eingebunden:
 fehlen sie oder ist auto gesetzt, wählt der Controller selbst (Draft: Angebot 0, Shop: gehen,
-Ereignis: letzte verfügbare Wahl, Dock: reparieren).
+Ereignis: letzte verfügbare Wahl, Dock: reparieren). Die Szenen wenden die Wahl selbst an
+(apply_offer, skip_draft, buy, reroll, resolve_choice, apply_dock); draft_done, shop_done,
+event_done und dock_done sind reine Abschlussmeldungen, der Controller bucht nichts nach.
+Die Szenen speichern nicht; Persistenz macht allein der Controller.
 """
 from __future__ import annotations
 
@@ -35,6 +38,7 @@ from .encounters import Encounter, generate_encounter
 from .events import EventDef, EventOutcome, pick_event, resolve_choice
 from .mapgen import SectorMap, generate_map
 from .persist import get_event, offer_from_dict, offer_to_dict, shop_from_dict, shop_to_dict
+from .. import audio
 from .rewards import SOURCES, Offer, apply_offer, roll_draft, skip_draft
 from .rng import rng_for
 from .shop import Shop, generate_shop
@@ -154,6 +158,7 @@ class RunController:
     def next_scene_after_node(self) -> Any:
         from ..scenes.map import MapScene
 
+        audio.play_music("map")
         return MapScene(self.app, self)
 
     def resume_scene(self) -> None:
@@ -316,14 +321,15 @@ class RunController:
     def _open_shop(self, shop: Shop) -> None:
         cls = self._scene("shop")
         if cls is not None:
+            audio.play_music("shop")
             self.app.change(cls(self.app, self, shop))
             return
         self.shop_done()
 
     def reroll_rng(self, shop: Shop) -> random.Random:
-        """Zufall für den nächsten Reroll, fest je Knoten und Reroll-Nummer."""
+        """Zufall für den nächsten Reroll, fest je Knoten und Reroll-Nummer (gleicher Schlüssel wie ShopScene)."""
         s = self.state
-        return rng_for(s.seed, "shop", s.sector, s.position, shop.rerolls + 1)
+        return rng_for(s.seed, "shop_reroll", s.sector, s.position, shop.rerolls)
 
     def save_shop(self, shop: Shop) -> None:
         """Optional nach Kauf oder Reroll: Shop und RunState gemeinsam speichern."""
@@ -339,18 +345,18 @@ class RunController:
 
     # ------------------------------------------------------------------ Ereignis
 
-    def event_rng(self) -> random.Random:
-        """Zufall für die Auflösung der Wahl, fest je Knoten."""
+    def event_rng(self, event: EventDef) -> random.Random:
+        """Zufall für die Auflösung der Wahl, fest je Knoten (gleicher Schlüssel wie EventScene)."""
         s = self.state
-        return rng_for(s.seed, "event_choice", s.sector, s.position)
+        return rng_for(s.seed, "event", s.sector, s.position, event.id)
 
     def _open_event(self, event: EventDef) -> None:
         cls = self._scene("event")
         if cls is not None:
-            self.app.change(cls(self.app, self, event))
+            self.app.change(cls(self.app, self, event, rng=self.event_rng(event)))
             return
         choices = [c for c in event.choices if c.available(self.state)]
-        outcome = resolve_choice(self.state, choices[-1], self.event_rng())
+        outcome = resolve_choice(self.state, choices[-1], self.event_rng(event))
         self.event_done(outcome)
 
     def event_done(self, outcome: EventOutcome) -> None:

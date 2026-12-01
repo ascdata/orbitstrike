@@ -49,7 +49,8 @@ class RunPlayScene(Scene):
             world.screenshake = settings.screenshake
         self.hud = HudState()
         juice_cls = _optional("orbitstrike.juice", "JuiceLayer")
-        self.juice = juice_cls() if juice_cls is not None else None
+        damage_numbers = bool(getattr(settings, "damage_numbers", True))
+        self.juice = juice_cls(damage_numbers=damage_numbers) if juice_cls is not None else None
         self._draw_run_hud: Optional[Callable[..., None]] = _optional("orbitstrike.run_hud", "draw_run_hud")
         self.paused = False
         self.pause_menu = Menu(self.PAUSE_ITEMS, 170, spacing=18, width=180)
@@ -167,21 +168,5 @@ class RunPlayScene(Scene):
             gfx.text_center(226, "P / ESC TO RESUME", C.GRAY)
 
     def _draw_run_extras(self, state: Any) -> None:  # pragma: no cover
-        """Rückfall ohne run_hud: Schrott und Modul-Kürzel zwischen den unteren Panels."""
-        from .map import module_short
-
-        y = C.HEIGHT - 34
-        x0, x1 = 162, C.WIDTH - 112
-        pyxel.text(x0, y, f"SCRAP {state.scrap + self.world.scrap}", C.YELLOW)
-        x, row = x0, y + 10
-        for module in self.world.modules:
-            short = module_short(str(getattr(module, "id", "?")))
-            width = len(short) * 4 + 4
-            if x + width > x1:
-                row += 11
-                x = x0
-                if row > C.HEIGHT - 10:
-                    break
-            pyxel.rectb(x, row, width, 9, C.DARK_BLUE)
-            pyxel.text(x + 2, row + 2, short, C.LIGHT_BLUE)
-            x += width + 2
+        """Rückfall ohne run_hud: Schrott des Runs plus Schrott aus diesem Gefecht."""
+        pyxel.text(162, C.HEIGHT - 34, f"SCRAP {state.scrap + self.world.scrap}", C.YELLOW)
