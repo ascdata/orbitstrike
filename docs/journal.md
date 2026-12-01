@@ -165,3 +165,23 @@ Prüfstand: 653 Tests grün, ruff sauber, Rauchtest Arcade und `--run` offscreen
 1. Hand-Anspieltest durch den Nutzer: ein Sektor im Run-Modus (Plan, Ende Welle 2).
 2. Danach Welle 3: Task 13 (Simulationsbot und Balance, inkl. GLASS-CANNON-Anzeige der HP und Balance-Punkte aus `wave-1-review.md`), dann Task 14 (Doku, Hilfe, Gesamtreview).
 3. Arcade-Ausbau anspielen, Push nach GitHub, GitHub Pages: unverändert offen.
+
+## 2026-12-01 (Welle 3, Version 3.0)
+
+### Erledigt
+
+1. Task 13 Simulationsbot und Balance (2758a7c, 0d19c1c, 058b01d, 7fc0c78, 1cdbbb3):
+   - `run/bot.py` spielt Runs über den echten Controller, `tools/simulate_run.py` misst Siegquote, Dauer, Todesursachen
+   - Gefechte länger (Budget 14 + 6 je Sektor, 4 Wellen, mehr Abstand), Bosse im Run mit eigenem HP-Faktor, Bedrohung 6 nun -3 Max-HP
+   - GLASS CANNON: effektive Max-HP in Anzeige, Reparaturen und HP-Preisen
+   - Gegner-IDs fortlaufend statt Speicheradresse (Determinismus)
+2. Task 14 (b35eba1, f5092a1): Absturz im ersten Frame von Draft, Shop, Event und Dock behoben (beim Screenshot gefunden); README mit Run-Modus und Screenshots, Spielerhandbuch `docs/roguelike.md`, Hilfeseite RUN BASICS, Version 3.0.0.
+3. Gesamtreview gegen `weiterentwicklung`: 8 Funde, behoben in d5a92c2 (Wellen-Timeout übersprang eine Welle, OVERCLOCK beim Blaster wirkungslos, REGENERATING halbiert, EMERGENCY FIELD verpuffte beim Start, Schrott-Farming an Bossdrohnen, unbekanntes Schiff in run.json, Schadenszahlen an geschützten Bossen, Hinweis Schwierigkeit im Run).
+
+Prüfstand: 684 Tests grün, ruff sauber, Rauchtests ok. Balance (50 Runs): STARBLADE Bedrohung 0 40 % Siege, Bedrohung 8 6 %, Gefechte 41 bis 51 s, Bosse 55 bis 80 s. Details in `docs/balance/2026-12-01.md`.
+
+### Offen
+
+1. Hand-Anspieltest im Run-Modus (Siegquote und Dauer stammen vom DemoPilot, Schrottüberschuss beobachten).
+2. EMBER zu schwach (0 bis 6 % Siege), Sektor-1-Boss knapp unter 60 s.
+3. Push nach GitHub, GitHub Pages, Merge von `roguelike` nach `weiterentwicklung`/`main`: nicht entschieden.
