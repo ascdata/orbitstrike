@@ -7,7 +7,17 @@ from orbitstrike.run import items, synergies
 from orbitstrike.run.items import ItemDef, Module
 from orbitstrike.run.rewards import Offer
 from orbitstrike.run.rng import rng_for
-from orbitstrike.run.shop import PRICES, Shop, buy, can_buy, generate_shop, price, reroll, reroll_cost
+from orbitstrike.run.shop import (
+    PRICES,
+    Shop,
+    buy,
+    can_buy,
+    generate_shop,
+    price,
+    reroll,
+    reroll_cost,
+    shop_price,
+)
 from orbitstrike.run.state import RunState
 
 
@@ -27,7 +37,7 @@ def fake_items(monkeypatch):
     for rarity in items.RARITIES:
         for i in range(4):
             item_id = f"t8_{rarity}_{i}"
-            items.register(ItemDef(item_id, item_id.upper(), "TEST", rarity, ("scrap",), _plain))
+            items.register(ItemDef(item_id, item_id.upper(), "TEST", rarity, ("kinetic",), _plain))
             ids.append(item_id)
     items.register(ItemDef("blood_contract", "BLOOD CONTRACT", "PAY WITH HP", "epic", ("scrap",), _Blood))
     items.register(ItemDef("hollow_point", "HOLLOW POINT", "CRIT +100%", "rare", ("kinetic",), _plain))
@@ -150,3 +160,30 @@ def test_buy_rejects_bad_index(fake_items):
     shop = Shop(offers=[], sold=[])
     assert can_buy(s, shop, 0) == (False, "")
     assert not buy(s, shop, 3)
+
+
+def test_shop_price_counts_threat_once(fake_items, monkeypatch):
+    s = _state(scrap=1000)
+    shop = generate_shop(s, rng_for(1, "shop"), fake_items, threat_mult=1.25)
+    mod = shop.offers[0]
+    assert shop_price(s, shop, 0) == round(PRICES[mod.rarity] * 1.25)
+    monkeypatch.setattr(synergies, "run_effects", lambda ids: {"shop_mult": 0.8})
+    expected = shop_price(s, shop, 0)
+    assert expected == max(1, round(round(PRICES[mod.rarity] * 1.25) * 0.8))
+    assert buy(s, shop, 0)
+    assert s.scrap == 1000 - expected
+
+
+def test_reroll_refuses_when_nothing_to_roll(fake_items, monkeypatch):
+    """Keine Modulkandidaten, Waffe am Maximum, keine andere Waffe: Reroll kassiert nicht."""
+    from orbitstrike.run import rewards
+    from orbitstrike.weapons import make_weapon
+    monkeypatch.setattr(rewards, "weapon_kinds", lambda: ("blaster",))
+    top = make_weapon("blaster").max_level
+    s = _state(scrap=100, modules=sorted(fake_items), weapon_level=top)
+    shop = generate_shop(s, rng_for(1, "shop"), fake_items)
+    assert not reroll(s, shop, rng_for(1, "r"), fake_items)
+    assert s.scrap == 100 and shop.rerolls == 0
+    s.weapon_level = top - 1
+    assert reroll(s, shop, rng_for(1, "r"), fake_items)
+    assert s.scrap == 85

@@ -3,8 +3,11 @@
 Jede Wahl hat eine Verfügbarkeitsprüfung und eine Auflösung. Die Auflösung verändert den
 RunState direkt und liefert ein EventOutcome: Ergebniszeilen, optional ein Gefecht
 ("combat" oder "elite") oder ein Draft (Quelle aus rewards.SOURCES), das der Controller
-danach startet. Ereignisse töten nie: HP-Verluste lassen immer mindestens 1 HP übrig.
-Jedes Ereignis hat mindestens eine Wahl ohne Voraussetzung.
+danach startet. Ereignisse töten nie: Wahlen mit HP-Preis (hp_cost) sind nur verfügbar,
+wenn danach noch mindestens 1 HP bleibt, und dann wird der volle Preis abgezogen.
+Jedes Ereignis hat mindestens eine Wahl ohne Voraussetzung. Szenen lösen Wahlen über
+resolve_choice auf, das nicht verfügbare Wahlen ablehnt; direkt aufgerufen klemmen die
+Auflösungen Ressourcen trotzdem auf 0.
 """
 from __future__ import annotations
 
@@ -29,6 +32,7 @@ class Choice:
     cost: str
     available: Callable[[RunState], bool]
     resolve: Callable[[RunState, random.Random], EventOutcome]
+    hp_cost: float = 0   # HP-Preis; available verlangt dann hp - hp_cost >= 1
 
 
 @dataclass
@@ -50,13 +54,26 @@ def _scrap_at_least(amount: int) -> Callable[[RunState], bool]:
     return lambda s: s.scrap >= amount
 
 
-def _hp_above(amount: float) -> Callable[[RunState], bool]:
-    return lambda s: s.hp > amount
+def _can_pay_hp(amount: float) -> Callable[[RunState], bool]:
+    return lambda s: s.hp - amount >= 1
 
 
-def _lose_hp(state: RunState, amount: float) -> None:
-    """HP-Verlust, der nie tötet."""
+def _pay_hp(state: RunState, amount: float) -> None:
+    """HP-Preis zahlen. Die Verfügbarkeit stellt sicher, dass danach 1 HP bleibt; die Klemme
+    greift nur, wenn resolve an available vorbei aufgerufen wird."""
     state.hp = max(1.0, state.hp - amount)
+
+
+def _spend(state: RunState, attr: str, amount: int) -> None:
+    """Ressource abziehen, nie unter 0."""
+    setattr(state, attr, max(0, getattr(state, attr) - amount))
+
+
+def _hp_choice(label: str, cost: float, resolve: Callable[[RunState, random.Random], EventOutcome],
+               extra: Callable[[RunState], bool] = _always) -> Choice:
+    """Wahl mit HP-Preis: Kostentext und Verfügbarkeit folgen aus cost."""
+    pay = _can_pay_hp(cost)
+    return Choice(label, f"{cost:g} HP", lambda s: pay(s) and extra(s), resolve, hp_cost=cost)
 
 
 def _heal(state: RunState, amount: float) -> None:
@@ -106,12 +123,12 @@ def _freighter_salvage(s: RunState, rng: random.Random) -> EventOutcome:
 
 
 def _smuggler_crate(s: RunState, rng: random.Random) -> EventOutcome:
-    s.scrap -= 40
+    _spend(s, "scrap", 40)
     return EventOutcome(["THE CRATE HOLDS RARE TECH."], draft="treasure")
 
 
 def _smuggler_rockets(s: RunState, rng: random.Random) -> EventOutcome:
-    s.rockets -= 3
+    _spend(s, "rockets", 3)
     gain_scrap(s, 35)
     return EventOutcome(["THE SMUGGLER PAYS WELL FOR ORDNANCE.", "-3 ROCKETS, +35 SCRAP"])
 
@@ -122,7 +139,7 @@ def _smuggler_rockets(s: RunState, rng: random.Random) -> EventOutcome:
 def _wormhole_enter(s: RunState, rng: random.Random) -> EventOutcome:
     if rng.random() < 0.5:
         return EventOutcome(["YOU EXIT NEAR A LOST CACHE."], draft="elite")
-    _lose_hp(s, 3)
+    _pay_hp(s, 3)
     return EventOutcome(["THE TIDAL FORCES TEAR AT THE HULL.", "-3 HP"])
 
 
@@ -130,7 +147,7 @@ def _wormhole_enter(s: RunState, rng: random.Random) -> EventOutcome:
 
 
 def _beacon_touch(s: RunState, rng: random.Random) -> EventOutcome:
-    _lose_hp(s, 2)
+    _pay_hp(s, 2)
     if _upgrade_weapon(s):
         return EventOutcome(["ALIEN CODE REWRITES YOUR GUNS.", "-2 HP, WEAPON LEVEL +1"])
     _raise_max_hp(s, 2)
@@ -145,19 +162,21 @@ def _beacon_answer(s: RunState, rng: random.Random) -> EventOutcome:
 
 
 def _refugee_supplies(s: RunState, rng: random.Random) -> EventOutcome:
-    s.scrap -= 25
+    _spend(s, "scrap", 25)
     _raise_max_hp(s, 2)
     return EventOutcome(["THEIR ENGINEERS RETURN THE FAVOR.", "+2 MAX HP"])
 
 
 def _refugee_escort(s: RunState, rng: random.Random) -> EventOutcome:
-    return EventOutcome(["RAIDERS CLOSE IN ON THE REFUGEES.", "THEY WILL PAY YOU IN TECH."], combat="combat")
+    return EventOutcome(["RAIDERS CLOSE IN ON THE REFUGEES."], combat="combat")
 
 
 # ---------------------------------------------------------------------- 6 ROGUE AI
 
 
 def _rogue_ai_merge(s: RunState, rng: random.Random) -> EventOutcome:
+    if not s.modules:
+        return EventOutcome(["YOU HAVE NOTHING TO OFFER."])
     lost = rng.choice(s.modules)
     s.modules.remove(lost)
     return EventOutcome(["THE AI DEVOURS ONE MODULE.", "IT LEAVES SOMETHING BETTER."], draft="boss")
@@ -171,13 +190,13 @@ def _rogue_ai_purge(s: RunState, rng: random.Random) -> EventOutcome:
 
 
 def _flare_ride(s: RunState, rng: random.Random) -> EventOutcome:
-    _lose_hp(s, 3)
+    _pay_hp(s, 3)
     gain_scrap(s, 50)
     return EventOutcome(["THE FLARE BURNS, BUT THE ORE GLOWS.", "-3 HP, +50 SCRAP"])
 
 
 def _flare_bomb(s: RunState, rng: random.Random) -> EventOutcome:
-    s.bombs -= 1
+    _spend(s, "bombs", 1)
     gain_scrap(s, 25)
     return EventOutcome(["THE BLAST SPLITS THE FLARE.", "-1 BOMB, +25 SCRAP"])
 
@@ -190,7 +209,7 @@ def _flare_detour(s: RunState, rng: random.Random) -> EventOutcome:
 
 
 def _surgeon_implant(s: RunState, rng: random.Random) -> EventOutcome:
-    s.scrap -= 60
+    _spend(s, "scrap", 60)
     _raise_max_hp(s, 3)
     return EventOutcome(["NEW ARMOR GRAFTS SET IN.", "+3 MAX HP"])
 
@@ -213,7 +232,7 @@ def _graveyard_scavenge(s: RunState, rng: random.Random) -> EventOutcome:
 
 
 def _graveyard_ammo(s: RunState, rng: random.Random) -> EventOutcome:
-    _lose_hp(s, 1)
+    _pay_hp(s, 1)
     s.rockets += 3
     return EventOutcome(["A LIVE WARHEAD GRAZES YOU.", "-1 HP, +3 ROCKETS"])
 
@@ -222,7 +241,7 @@ def _graveyard_ammo(s: RunState, rng: random.Random) -> EventOutcome:
 
 
 def _toll_pay(s: RunState, rng: random.Random) -> EventOutcome:
-    s.scrap -= 30
+    _spend(s, "scrap", 30)
     return EventOutcome(["THE PIRATES LET YOU PASS."])
 
 
@@ -231,7 +250,7 @@ def _toll_fight(s: RunState, rng: random.Random) -> EventOutcome:
 
 
 def _toll_run(s: RunState, rng: random.Random) -> EventOutcome:
-    _lose_hp(s, 2)
+    _pay_hp(s, 2)
     return EventOutcome(["YOU BREAK THROUGH UNDER FIRE.", "-2 HP"])
 
 
@@ -247,7 +266,7 @@ def _crystal_harvest(s: RunState, rng: random.Random) -> EventOutcome:
 
 
 def _crystal_attune(s: RunState, rng: random.Random) -> EventOutcome:
-    _lose_hp(s, 2)
+    _pay_hp(s, 2)
     s.bonus_stats["damage"] = s.bonus_stats.get("damage", 0.0) + 0.05
     return EventOutcome(["THE HUM RESONATES IN YOUR GUNS.", "-2 HP, +5% DAMAGE"])
 
@@ -260,8 +279,9 @@ def _mirror_duel(s: RunState, rng: random.Random) -> EventOutcome:
 
 
 def _mirror_copy(s: RunState, rng: random.Random) -> EventOutcome:
-    s.scrap -= 40
-    _upgrade_weapon(s)
+    _spend(s, "scrap", 40)
+    if not _upgrade_weapon(s):
+        return EventOutcome(["ITS WEAPON IS NO BETTER THAN YOURS."])
     return EventOutcome(["YOU SCAN ITS WEAPON DESIGN.", "WEAPON LEVEL +1"])
 
 
@@ -286,11 +306,11 @@ EVENTS: List[EventDef] = [
               _leave("THE SMUGGLER SHRUGS AND JUMPS AWAY.")]),
     EventDef("wormhole", "WORMHOLE",
              ["A WORMHOLE FLICKERS AHEAD.", "SENSORS CANNOT SEE THE OTHER SIDE."],
-             [Choice("FLY THROUGH", "50% CACHE, 50% 3 HP", _always, _wormhole_enter),
+             [Choice("FLY THROUGH", "50% CACHE, 50% 3 HP", _can_pay_hp(3), _wormhole_enter, hp_cost=3),
               _leave("YOU STEER CLEAR OF THE RIFT.")]),
     EventDef("ancient_beacon", "ANCIENT BEACON",
              ["AN ALIEN BEACON PULSES SOFTLY.", "IT SEEMS TO WANT SOMETHING."],
-             [Choice("TOUCH THE BEACON", "2 HP", _hp_above(2), _beacon_touch),
+             [_hp_choice("TOUCH THE BEACON", 2, _beacon_touch),
               Choice("ANSWER THE CALL", "ELITE FIGHT", _always, _beacon_answer),
               _leave("THE PULSE FADES BEHIND YOU.")]),
     EventDef("refugee_ship", "REFUGEE SHIP",
@@ -305,7 +325,7 @@ EVENTS: List[EventDef] = [
               _leave("YOU CUT THE LINK.")]),
     EventDef("solar_flare", "SOLAR FLARE",
              ["A SOLAR FLARE ERUPTS NEARBY.", "RICH ORE GLOWS IN ITS PATH."],
-             [Choice("RIDE THE FLARE", "3 HP", _always, _flare_ride),
+             [_hp_choice("RIDE THE FLARE", 3, _flare_ride),
               Choice("BOMB THE FLARE", "1 BOMB", lambda s: s.bombs >= 1, _flare_bomb),
               Choice("TAKE A DETOUR", "FIGHT", _always, _flare_detour)]),
     EventDef("black_market_surgeon", "BLACK MARKET SURGEON",
@@ -316,17 +336,17 @@ EVENTS: List[EventDef] = [
     EventDef("graveyard_of_ships", "GRAVEYARD OF SHIPS",
              ["HUNDREDS OF WRECKS DRIFT IN SILENCE.", "SOME STILL HAVE POWER."],
              [Choice("SCAVENGE", "30% AMBUSH", _always, _graveyard_scavenge),
-              Choice("PULL WARHEADS", "1 HP", _always, _graveyard_ammo),
+              _hp_choice("PULL WARHEADS", 1, _graveyard_ammo),
               _leave("YOU LET THE DEAD REST.")]),
     EventDef("pirate_toll", "PIRATE TOLL",
              ["PIRATES BLOCK THE JUMP LANE.", "\"30 SCRAP OR YOUR HULL.\""],
              [Choice("PAY THE TOLL", "30 SCRAP", _scrap_at_least(30), _toll_pay),
               Choice("FIGHT", "ELITE FIGHT", _always, _toll_fight),
-              Choice("RUN THE BLOCKADE", "2 HP", _always, _toll_run)]),
+              _hp_choice("RUN THE BLOCKADE", 2, _toll_run)]),
     EventDef("crystal_nursery", "CRYSTAL NURSERY",
              ["LIVING CRYSTALS GROW ON AN ASTEROID.", "THEY HUM AT YOUR APPROACH."],
              [Choice("HARVEST", "50% FIGHT", _always, _crystal_harvest),
-              Choice("ATTUNE WEAPONS", "2 HP", _hp_above(2), _crystal_attune),
+              _hp_choice("ATTUNE WEAPONS", 2, _crystal_attune),
               _leave("YOU LEAVE THE NURSERY IN PEACE.")]),
     EventDef("mirror_ship", "MIRROR SHIP",
              ["A SHIP IDENTICAL TO YOURS APPEARS.", "IT COPIES EVERY MOVE YOU MAKE."],
@@ -341,3 +361,10 @@ def pick_event(state: RunState, rng: random.Random, seen: Set[str]) -> EventDef:
     """Zufälliges, noch nicht gesehenes Ereignis; sind alle gesehen, wieder aus allen."""
     fresh = [e for e in EVENTS if e.id not in seen]
     return rng.choice(fresh or EVENTS)
+
+
+def resolve_choice(state: RunState, choice: Choice, rng: random.Random) -> EventOutcome:
+    """Wahl auflösen; nicht verfügbare Wahlen werfen ValueError und ändern nichts."""
+    if not choice.available(state):
+        raise ValueError(f"Wahl {choice.label!r} ist nicht verfügbar")
+    return choice.resolve(state, rng)

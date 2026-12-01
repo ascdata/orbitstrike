@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import pytest
 
-from orbitstrike.run.events import EVENTS, Choice, EventDef, EventOutcome, pick_event
+from orbitstrike.run import events
+from orbitstrike.run.events import EVENTS, Choice, EventDef, EventOutcome, pick_event, resolve_choice
 from orbitstrike.run.rewards import SOURCES
 from orbitstrike.run.rng import rng_for
 from orbitstrike.run.state import RunState
@@ -92,3 +93,77 @@ def test_pick_event_avoids_seen_and_is_deterministic():
     a = pick_event(s, rng_for(7, "ev"), set())
     b = pick_event(s, rng_for(7, "ev"), set())
     assert a is b
+
+
+HP_LEVELS = (1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 12.0)
+
+
+def _at_hp(hp: float) -> RunState:
+    s = _full()
+    s.hp = hp
+    return s
+
+
+def test_hp_price_is_always_paid_in_full(monkeypatch):
+    """Wahl mit HP-Preis nur verfügbar, wenn danach noch 1 HP bleibt; der Preis wird nie gekappt."""
+    paid = []
+    real = events._pay_hp
+
+    def spy(state, amount):
+        before = state.hp
+        real(state, amount)
+        paid.append((amount, before, state.hp))
+
+    monkeypatch.setattr(events, "_pay_hp", spy)
+    for ev in EVENTS:
+        for ci, choice in enumerate(ev.choices):
+            for hp in HP_LEVELS:
+                s = _at_hp(hp)
+                if not choice.available(s):
+                    assert choice.hp_cost > 0 and hp - choice.hp_cost < 1 or choice.hp_cost == 0
+                    continue
+                if choice.hp_cost:
+                    assert hp - choice.hp_cost >= 1, (ev.id, choice.label, hp)
+                for seed in range(10):
+                    paid.clear()
+                    choice.resolve(_at_hp(hp), rng_for(seed, "hp", ev.id, ci))
+                    for amount, before, after in paid:
+                        assert amount == choice.hp_cost, (ev.id, choice.label)
+                        assert after == before - amount, (ev.id, choice.label, hp)
+                    if not choice.hp_cost:
+                        assert not paid, (ev.id, choice.label)
+
+
+def test_hp_prices_are_declared():
+    costs = {(e.id, c.label): c.hp_cost for e in EVENTS for c in e.choices if c.hp_cost}
+    assert costs == {
+        ("wormhole", "FLY THROUGH"): 3,
+        ("ancient_beacon", "TOUCH THE BEACON"): 2,
+        ("solar_flare", "RIDE THE FLARE"): 3,
+        ("graveyard_of_ships", "PULL WARHEADS"): 1,
+        ("pirate_toll", "RUN THE BLOCKADE"): 2,
+        ("crystal_nursery", "ATTUNE WEAPONS"): 2,
+    }
+
+
+def test_resolve_choice_rejects_unavailable():
+    ev = next(e for e in EVENTS if e.id == "smuggler")
+    s = _empty()
+    with pytest.raises(ValueError):
+        resolve_choice(s, ev.choices[0], rng_for(1, "x"))
+    assert s.scrap == 0
+    out = resolve_choice(s, ev.choices[2], rng_for(1, "x"))
+    assert isinstance(out, EventOutcome)
+
+
+@pytest.mark.parametrize("ev", EVENTS, ids=lambda e: e.id)
+def test_unavailable_choice_never_drives_resources_negative(ev):
+    """Auch direkt aufgerufen (ohne available) bleiben Ressourcen gültig."""
+    for ci, choice in enumerate(ev.choices):
+        s = _empty()
+        if choice.available(s):
+            continue
+        out = choice.resolve(s, rng_for(3, "neg", ev.id, ci))
+        assert isinstance(out, EventOutcome)
+        assert s.scrap >= 0 and s.rockets >= 0 and s.bombs >= 0
+        assert 1 <= s.hp <= s.max_hp

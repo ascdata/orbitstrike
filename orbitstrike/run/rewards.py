@@ -150,7 +150,9 @@ def weapon_switch_offer(state: RunState, rng: random.Random) -> Optional[Offer]:
     if not others:
         return None
     kind = rng.choice(others)
-    return Offer("weapon_switch", f"SWITCH TO {kind.upper()}", "NEW WEAPON, SAME LEVEL", weapon_kind=kind)
+    top = weapon_max_level(kind)
+    desc = "NEW WEAPON, SAME LEVEL" if state.weapon_level <= top else f"NEW WEAPON, LEVEL CAPPED AT {top}"
+    return Offer("weapon_switch", f"SWITCH TO {kind.upper()}", desc, weapon_kind=kind)
 
 
 def module_candidates(state: RunState, unlocked: Set[str], exclude: Sequence[str] = ()) -> List[ItemDef]:

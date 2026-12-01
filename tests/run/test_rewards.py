@@ -207,3 +207,14 @@ def test_offer_texts_fit(fake_items):
         for src in rewards.SOURCES:
             for o in roll_draft(_state(seed=seed), rng_for(seed, src), src, fake_items):
                 assert o.label == o.label.upper() and len(o.label) <= 24
+
+
+def test_weapon_switch_text_names_level_cap(monkeypatch):
+    from orbitstrike.weapons import make_weapon
+    monkeypatch.setattr(rewards, "weapon_kinds", lambda: ("spread", "swarm"))
+    top = make_weapon("swarm").max_level
+    s = _state(weapon_kind="spread", weapon_level=top + 1)
+    offer = rewards.weapon_switch_offer(s, rng_for(1, "w"))
+    assert offer.desc == f"NEW WEAPON, LEVEL CAPPED AT {top}" and len(offer.desc) <= 40
+    s.weapon_level = top
+    assert rewards.weapon_switch_offer(s, rng_for(1, "w")).desc == "NEW WEAPON, SAME LEVEL"

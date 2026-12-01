@@ -1,7 +1,8 @@
 """Shop-Knoten: 3 Module, 1 Waffenangebot, Reparatur, Raketen, Bombe.
 
 Preise nach Seltenheit (Module) bzw. fest (Dienste), mal Bedrohungsfaktor beim Erzeugen und
-mal shop_mult (SCRAP-Synergie) beim Kauf. Mit BLOOD CONTRACT (Run-Wirkung hp_payment) lässt
+mal shop_mult (SCRAP-Synergie) beim Kauf. Der Bedrohungsfaktor steckt danach schon in
+offer.price; Anzeige und Kauf nutzen deshalb beide shop_price(state, shop, i). Mit BLOOD CONTRACT (Run-Wirkung hp_payment) lässt
 sich der volle Preis in HP zahlen, 1 HP je angefangene 20 Schrott, aber nur, wenn danach
 mindestens 1 HP bleibt: ein Kauf darf nie töten.
 """
@@ -12,6 +13,7 @@ import random
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Set, Tuple
 
+from . import rewards
 from .items import RARITIES
 from .rewards import (
     BOMB_PACK,
@@ -49,7 +51,7 @@ class Shop:
     offers: List[Offer]
     sold: List[bool]
     rerolls: int = 0
-    threat_mult: float = 1.0   # Bedrohungsfaktor beim Erzeugen, Reroll nutzt ihn erneut
+    threat_mult: float = 1.0   # nur für neue Angebote beim Reroll; steckt schon in offer.price
 
 
 # ---------------------------------------------------------------------- Preise
@@ -62,9 +64,18 @@ def base_price(offer: Offer) -> int:
 
 
 def price(state: RunState, offer: Offer, threat_mult: float = 1.0) -> int:
-    """Endpreis: offer.price (oder Grundpreis, wenn 0) x threat_mult x shop_mult, mindestens 1."""
+    """Endpreis: offer.price (oder Grundpreis, wenn 0) x threat_mult x shop_mult, mindestens 1.
+
+    Für Angebote eines Shops nie threat_mult übergeben, der steckt schon in offer.price:
+    dafür shop_price verwenden.
+    """
     raw = offer.price or base_price(offer)
     return max(1, int(round(raw * threat_mult * run_value(state, "shop_mult", 1.0))))
+
+
+def shop_price(state: RunState, shop: Shop, i: int) -> int:
+    """Preis von Angebot i, wie er angezeigt und beim Kauf abgebucht wird."""
+    return price(state, shop.offers[i])
 
 
 def hp_cost(scrap_price: int) -> int:
@@ -126,10 +137,23 @@ def generate_shop(state: RunState, rng: random.Random, unlocked: Set[str], threa
     return Shop(offers=offers, sold=[False] * len(offers), threat_mult=threat_mult)
 
 
+def can_reroll(state: RunState, unlocked: Set[str]) -> bool:
+    """Gibt es Module oder ein Waffenangebot, die ein Reroll würfeln könnte?"""
+    if module_candidates(state, unlocked):
+        return True
+    if weapon_level_offer(state) is not None:
+        return True
+    return any(k != state.weapon_kind for k in rewards.weapon_kinds())
+
+
 def reroll(state: RunState, shop: Shop, rng: random.Random, unlocked: Set[str]) -> bool:
-    """Module und Waffenangebot neu würfeln (Dienste bleiben). False ohne genug Schrott."""
+    """Module und Waffenangebot neu würfeln (Dienste bleiben).
+
+    False ohne genug Schrott oder wenn es nichts zu würfeln gibt (keine Modulkandidaten und
+    kein Waffenangebot); dann wird auch nichts abgebucht.
+    """
     cost = reroll_cost(shop)
-    if state.scrap < cost:
+    if state.scrap < cost or not can_reroll(state, unlocked):
         return False
     state.scrap -= cost
     shop.rerolls += 1
@@ -175,7 +199,7 @@ def can_buy(state: RunState, shop: Shop, i: int) -> Tuple[bool, str]:
     reason = _blocked(state, shop, i)
     if reason is not None:
         return False, reason
-    cost = price(state, shop.offers[i])
+    cost = shop_price(state, shop, i)
     if state.scrap >= cost:
         return True, ""
     if _hp_affordable(state, cost):
@@ -187,7 +211,7 @@ def buy(state: RunState, shop: Shop, i: int, pay_hp: bool = False) -> bool:
     """Angebot i kaufen. pay_hp zahlt den vollen Preis in HP (nur mit hp_payment, nie tödlich)."""
     if _blocked(state, shop, i) is not None:
         return False
-    cost = price(state, shop.offers[i])
+    cost = shop_price(state, shop, i)
     if pay_hp:
         if not _hp_affordable(state, cost):
             return False
